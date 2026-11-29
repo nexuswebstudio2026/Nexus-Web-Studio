@@ -1,23 +1,15 @@
-import { Building2, Code2, FolderKanban, Landmark } from 'lucide-react';
+import { FolderKanban } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ProjectRecord } from '../../../shared/types';
 import { sortProjectRecords } from '../../../shared/projects';
-import { PublicPortrait } from '../../components/PublicPortrait';
-import { usePublicData } from '../../context/PublicDataContext';
-
-const TYPE_ICONS = {
-  'Junta de Acción Comunal': Building2,
-  'Nexus Web Studio': Code2,
-  'Campaña política como edil': Landmark,
-  Otro: FolderKanban,
-} as const;
+import { useBusinessBrand } from '../../context/BusinessBrand';
 
 function chronology(record: ProjectRecord) {
   return [record.chronology_start, record.chronology_end].filter(Boolean).join(' – ') || 'Fecha no especificada';
 }
 
 export function ProyectosPage() {
-  const { settings } = usePublicData();
+  const { brand } = useBusinessBrand();
   const [records, setRecords] = useState<ProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,42 +31,64 @@ export function ProyectosPage() {
   }, []);
 
   return (
-    <article className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
-      <header className="border-b border-[var(--border-hairline)] pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_15rem] gap-8 items-center">
-          <div className="space-y-4">
-            <p className="text-xs font-medium tracking-widest uppercase text-[var(--accent-gold)]">Iniciativas · Gestión y desarrollo</p>
-            <h1 className="font-editorial text-4xl sm:text-5xl font-semibold text-[var(--text-ink)]">Proyectos</h1>
-            <p className="text-base text-[var(--text-muted)] max-w-prose leading-relaxed">
-              Proyectos de la Junta de Acción Comunal, Nexus Web Studio y la campaña cívica registrados por Andrés Camilo Vidal Canchón. Esta sección se actualiza con la información publicada desde el panel administrativo.
-            </p>
-          </div>
-          <PublicPortrait src={settings?.authorizedPhotoUrl} />
+    <article className="page-container section-pad">
+      <header className="grid grid-cols-1 gap-8 border-b border-[var(--border-hairline)] pb-10 md:grid-cols-[minmax(0,1fr)_15rem] md:items-center">
+        <div className="space-y-5">
+          <p className="eyebrow">Portafolio · Proyectos web y webapps</p>
+          <h1 className="section-title">Proyectos web y webapps</h1>
+          <p className="lead">
+            Sitios editoriales, paneles administrativos, integraciones y automatizaciones desarrollados
+            por Nexus Web Studio. Esta sección se actualiza con la información publicada desde el
+            panel administrativo.
+          </p>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+        <div className="surface card-pad flex min-h-40 flex-col items-center justify-center gap-3 text-center">
+          {brand.logo ? (
+            <img src={brand.logo} alt="" className="max-h-20 w-auto object-contain" />
+          ) : (
+            <span
+              className="font-editorial text-4xl font-semibold tracking-[0.08em] text-[var(--accent-gold)]"
+              aria-hidden="true"
+            >
+              NWS
+            </span>
+          )}
+          <span className="stat-label">Desarrollo web</span>
         </div>
       </header>
 
-      {loading && <p className="p-6 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-muted)]">Cargando proyectos desde Google Sheets…</p>}
-      {error && <p role="alert" className="p-6 rounded-xl border border-[var(--status-error)] text-sm text-[var(--status-error)]">{error}</p>}
-      {!loading && !error && (records.length ? (
-        <ol className="space-y-4">
-          {records.map((record) => {
-            const Icon = TYPE_ICONS[record.type] || FolderKanban;
-            return (
-              <li key={record.id} className="p-6 sm:p-7 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] space-y-3">
-                <div className="flex flex-wrap gap-2 items-center text-xs text-[var(--text-muted)]">
-                  <Icon className="w-4 h-4 text-[var(--brand-green)]" aria-hidden="true" />
-                  <span className="text-[var(--accent-gold)] uppercase tracking-wider font-semibold">{record.type}</span>
-                  <span aria-hidden="true">·</span><span>{chronology(record)}</span>
-                  <span aria-hidden="true">·</span><span>{record.status}</span>
+      <div className="mt-12 space-y-4">
+        {loading && (
+          <p role="status" className="notice">Cargando proyectos desde Google Sheets…</p>
+        )}
+        {error && (
+          <p role="alert" className="notice notice-error">{error}</p>
+        )}
+        {!loading && !error && (records.length ? (
+          <ol className="space-y-4">
+            {records.map((record, index) => (
+              <li key={record.id} className="surface-soft card-pad space-y-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
+                  <FolderKanban className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                  <span className="badge">Proyecto web</span>
+                  <span className="font-mono-tabular" aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">{chronology(record)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{record.status}</span>
                 </div>
-                <h2 className="font-editorial text-2xl font-semibold text-[var(--text-ink)]">{record.title}</h2>
-                {record.organization && <p className="text-sm font-medium text-[var(--text-ink)]">{record.organization}</p>}
-                <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-prose leading-relaxed">{record.detail}</p>
+                <h2 className="card-title">{`Caso de trabajo ${String(index + 1).padStart(2, '0')}`}</h2>
+                <p className="body-copy max-w-prose text-sm sm:text-base">
+                  Diseño y desarrollo de una experiencia web a medida, con estructura clara y
+                  contenidos fáciles de gestionar.
+                </p>
               </li>
-            );
-          })}
-        </ol>
-      ) : <p className="p-6 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-muted)]">Aún no hay proyectos públicos registrados.</p>)}
+            ))}
+          </ol>
+        ) : (
+          <p role="status" className="notice">Aún no hay proyectos web publicados.</p>
+        ))}
+      </div>
     </article>
   );
 }

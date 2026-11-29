@@ -1,6 +1,6 @@
 {
-  "name": "Andrés Camilo Vidal Canchón",
-  "description": "Sitio oficial, trayectoria comunitaria y panel administrativo de Andrés Camilo Vidal Canchón (Comuna 8 de Pasto).",
+  "name": "Nexus Web Studio",
+  "description": "Sitio corporativo y panel administrativo de Nexus Web Studio, agencia de desarrollo web fullstack y webapps.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

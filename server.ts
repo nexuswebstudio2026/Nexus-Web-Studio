@@ -9,7 +9,13 @@ import { AutomationsService } from './server/ai/automations.service.js';
 import { AuthService, type AuthenticatedRequest } from './server/auth/auth.service.js';
 import { loadServerConfig } from './server/config/env.js';
 import { SheetsRepositoryService } from './server/sheets/sheets.service.js';
+import {
+  PROFILE_SETTINGS_TAB_ALTERNATIVE_NAME,
+  PROFILE_SETTINGS_TAB_NAME,
+  SettingsSheetsService,
+} from './server/sheets/settings.service.js';
 import type { AcademicRecord, AcademicRecordType, EmploymentRecord, EmploymentRecordType, EmploymentSector, ProjectRecord, ProjectRecordType, RecordVisibility } from './shared/types';
+import { validateBusinessSettings, validateProfileSettings } from './server/validation/admin-settings.js';
 import {
   validatePoliticalRecordInput,
   validateSiteSettingsInput,
@@ -101,6 +107,7 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
   const config = loadServerConfig();
   const authService = new AuthService(config);
   const sheetsService = new SheetsRepositoryService(config);
+  const settingsSheets = new SettingsSheetsService(sheetsService);
   const auditorService = new AuditorService(config);
   const aiAgentsService = new AiAgentsService(config);
   const automationsService = new AutomationsService(config, sheetsService, auditorService);
@@ -138,10 +145,20 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
 
   // Health endpoint
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'camilo-vidal-web' });
+    res.json({ ok: true, service: 'nexus-web-studio' });
   });
 
   // Public data endpoints (ONLY visibility === 'publica')
+  app.get('/api/public/brand', async (_req, res) => {
+    try {
+      const { name, logo } = await settingsSheets.getBusinessSettings();
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ name, logo });
+    } catch {
+      res.status(503).json({ error: 'No se pudo cargar la marca del negocio.' });
+    }
+  });
+
   app.get('/api/public/content', async (_req, res) => {
     try {
       const [records, settings] = await Promise.all([
@@ -193,24 +210,122 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
     res.json(authService.getSessionState(req));
   });
 
-  app.post('/api/auth/recovery/request', (req, res) => {
-    const result = authService.createLocalPasswordRecovery(req.socket.remoteAddress);
-    if (!result.ok || !result.code || !result.username) {
-      res.status(403).json({ error: result.error || 'No se pudo iniciar la recuperación.' });
+  app.post('/api/auth/user-status', async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!username || username.length > 50) {
+      res.status(400).json({ error: 'Escribe un usuario válido.' });
       return;
     }
-    res.status(201).json({ code: result.code, username: result.username, expiresInSeconds: 600 });
+    if (!sheetsService.isSheetsConfigured()) {
+      if (authService.hasConfiguredUsername(username)) {
+        res.json({ exists: true });
+        return;
+      }
+      res.status(503).json({ error: 'Google Sheets no está configurado para consultar usuarios.' });
+      return;
+    }
+    try {
+      const existsInSheet = await sheetsService.userExistsInUsersSheet(username);
+      res.json({ exists: existsInSheet || authService.hasConfiguredUsername(username) });
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : 'No fue posible consultar la hoja de usuarios.',
+      });
+    }
   });
 
-  app.post('/api/auth/recovery/reset', (req, res) => {
-    const code = typeof req.body?.code === 'string' ? req.body.code : '';
-    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
-    const result = authService.resetLocalPassword(req.socket.remoteAddress, code, newPassword);
-    if (!result.ok || !result.username) {
-      res.status(400).json({ error: result.error || 'No se pudo restablecer la contraseña.' });
+  app.post('/api/auth/register', async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : '';
+    if (!sheetsService.isSheetsConfigured()) {
+      res.status(503).json({ error: 'Google Sheets no está configurado para registrar usuarios.' });
       return;
     }
-    res.json({ ok: true, username: result.username });
+    if (password !== confirmPassword) {
+      res.status(400).json({ error: 'Las contraseñas no coinciden.' });
+      return;
+    }
+    try {
+      const profileUrl = new URL('/profile-photo.png', config.appUrl).toString();
+      const result = await authService.registerUserWithSheet(
+        username,
+        password,
+        (cleanUser, passwordHash) => sheetsService.createUserInUsersSheet(cleanUser, passwordHash, profileUrl)
+      );
+      if (!result.ok || !result.username) {
+        res.status(result.code === 'exists' ? 409 : 400).json({ error: result.error || 'No se pudo crear la cuenta.' });
+        return;
+      }
+      res.status(201).json({ created: true, username: result.username });
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : 'No fue posible registrar el usuario en Google Sheets.',
+      });
+    }
+  });
+
+  app.post('/api/auth/recovery/request', async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!username) {
+      res.status(400).json({ error: 'Escribe el usuario cuya contraseña quieres restablecer.' });
+      return;
+    }
+    const isLoopback = ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+    if (config.isProd || !isLoopback) {
+      res.status(403).json({ error: 'La recuperación solo está disponible desde este equipo en modo local.' });
+      return;
+    }
+    try {
+      const existsInSheet = sheetsService.isSheetsConfigured()
+        ? await sheetsService.userExistsInUsersSheet(username)
+        : false;
+      if (!existsInSheet && !authService.hasConfiguredUsername(username)) {
+        res.status(404).json({ error: 'No se encontró una cuenta con ese usuario.' });
+        return;
+      }
+      const result = authService.createLocalPasswordRecovery(req.socket.remoteAddress, username);
+      if (!result.ok || !result.code || !result.username) {
+        res.status(403).json({ error: result.error || 'No se pudo iniciar la recuperación.' });
+        return;
+      }
+      res.status(201).json({ code: result.code, username: result.username, expiresInSeconds: 600 });
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : 'No fue posible consultar la hoja de usuarios.',
+      });
+    }
+  });
+
+  app.post('/api/auth/recovery/reset', async (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const confirmNewPassword = typeof req.body?.confirmNewPassword === 'string' ? req.body.confirmNewPassword : '';
+    if (newPassword !== confirmNewPassword) {
+      res.status(400).json({ error: 'Las contraseñas no coinciden.' });
+      return;
+    }
+    try {
+      const result = await authService.resetLocalPassword(
+        req.socket.remoteAddress,
+        username,
+        code,
+        newPassword,
+        sheetsService.isSheetsConfigured()
+          ? sheetsService.updateUserPasswordInUsersSheet.bind(sheetsService)
+          : undefined
+      );
+      if (!result.ok || !result.username) {
+        res.status(400).json({ error: result.error || 'No se pudo restablecer la contraseña.' });
+        return;
+      }
+      res.json({ ok: true, username: result.username });
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : 'No fue posible guardar la contraseña en Google Sheets.',
+      });
+    }
   });
 
   app.post('/api/auth/setup', (req, res) => {
@@ -261,6 +376,61 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
   // Protected Admin API routes
   const adminRouter = express.Router();
   adminRouter.use(authService.requireAuth);
+
+  adminRouter.use(['/settings/business', '/settings/profile'], (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  adminRouter.get('/settings/business', async (_req, res) => {
+    try {
+      res.json({ settings: await settingsSheets.getBusinessSettings() });
+    } catch (error) {
+      res.status(503).json({ error: error instanceof Error ? error.message : 'No se pudo cargar la configuración del negocio.' });
+    }
+  });
+
+  adminRouter.put('/settings/business', async (req, res) => {
+    const validation = validateBusinessSettings(req.body);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+    try {
+      res.json({ settings: await settingsSheets.saveBusinessSettings(validation.data) });
+    } catch (error) {
+      res.status(503).json({ error: error instanceof Error ? error.message : 'No se pudo guardar la configuración del negocio.' });
+    }
+  });
+
+  adminRouter.get('/settings/profile', async (req: AuthenticatedRequest, res) => {
+    if (!req.adminUser) {
+      res.status(401).json({ error: 'Inicia sesión para consultar tu perfil.' });
+      return;
+    }
+    try {
+      res.json({ settings: await settingsSheets.getProfileSettings(req.adminUser) });
+    } catch (error) {
+      res.status(503).json({ error: error instanceof Error ? error.message : 'No se pudo cargar el perfil.' });
+    }
+  });
+
+  adminRouter.put('/settings/profile', async (req: AuthenticatedRequest, res) => {
+    if (!req.adminUser) {
+      res.status(401).json({ error: 'Inicia sesión para editar tu perfil.' });
+      return;
+    }
+    const validation = validateProfileSettings(req.body);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+    try {
+      res.json({ settings: await settingsSheets.saveProfileSettings(req.adminUser, validation.data) });
+    } catch (error) {
+      res.status(503).json({ error: error instanceof Error ? error.message : 'No se pudo guardar el perfil.' });
+    }
+  });
 
   adminRouter.get('/records', async (req, res) => {
     const forceSync = req.query.sync === '1';
@@ -373,10 +543,18 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
     } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'No se pudo eliminar el proyecto.' }); }
   });
 
+  const normalizeTab = (title: string) => title.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  // Credentials and personal profiles must not be exposed by the generic sheet reader.
+  const privateSheetTabs = new Set([
+    config.googleSheets.usersSheetName,
+    PROFILE_SETTINGS_TAB_NAME,
+    PROFILE_SETTINGS_TAB_ALTERNATIVE_NAME,
+  ].map(normalizeTab));
+
   adminRouter.get('/sheets/tabs', async (_req, res) => {
     try {
       const tabs = await sheetsService.listSpreadsheetTabs();
-      res.json({ tabs });
+      res.json({ tabs: tabs.filter((title) => !privateSheetTabs.has(normalizeTab(title))) });
     } catch (error) {
       res.status(503).json({ error: error instanceof Error ? error.message : 'No fue posible consultar las hojas.' });
     }
@@ -386,6 +564,10 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
     const title = typeof req.query.name === 'string' ? req.query.name : '';
     if (!title || title.length > 100) {
       res.status(400).json({ error: 'Selecciona una pestaña válida de Google Sheets.' });
+      return;
+    }
+    if (privateSheetTabs.has(normalizeTab(title))) {
+      res.status(403).json({ error: 'Esta pestaña contiene datos privados.' });
       return;
     }
     try {

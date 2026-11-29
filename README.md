@@ -1,13 +1,14 @@
-# Sitio Oficial y Panel Administrativo — Andrés Camilo Vidal Canchón
+# Nexus Web Studio — Sitio y Panel Administrativo
 
-Aplicación web full-stack en español (`lang="es"`) con sitio público editorial, panel privado protegido mediante cookies `HttpOnly`, integración opcional con Google Sheets vía cuenta de servicio y módulo de auditoría de solo lectura con Gemini API en el servidor.
+Sitio corporativo y panel administrativo de **Nexus Web Studio**, agencia de desarrollo web fullstack y webapps. Aplicación en español (`lang="es"`) con sitio público, panel privado protegido mediante cookies `HttpOnly`, integración opcional con Google Sheets vía cuenta de servicio y módulo de auditoría de solo lectura con Gemini API en el servidor.
 
 ## Arquitectura implementada
 
-- **Frontend (`src/`)**: React + TypeScript + Tailwind CSS v4 + React Router.
-  - Tema automático por hora local: Modo día (`6:00 a. m. – 5:59 p. m.`) y Modo noche (`6:00 p. m. – 5:59 a. m.`).
-  - Rutas públicas: `/`, `/vida-personal`, `/vida-politica`, `/proyectos`, `/historia`, `/iniciar-sesion`.
-  - Panel privado: `/dashboard` con barra lateral colapsable pulsando el avatar `ACV` y módulos `Inicio / Panel`, `Vida política` (CRUD), `Base de datos`, `Agentes de IA` y `Sitio público`.
+- **Frontend (`src/`)**: React + TypeScript + Tailwind CSS v4 (tokens en `src/index.css`) + React Router.
+  - Diseño «nocturno eléctrico»: grafito con acento azul/cian en modo noche y superficies claras con el mismo acento en modo día. Tipografías Space Grotesk (display), Plus Jakarta Sans (cuerpo) y JetBrains Mono (datos). Modo día-noche automático por hora local: día `6:00 a. m. – 5:59 p. m.`, noche `6:00 p. m. – 5:59 a. m.`.
+  - Navegación pública: `Inicio`, `Proyectos web`, `Servicios`, `Precios`, `Sobre nosotros`, `Contactos` e `Ingresar / Cerrar sesión`. Las rutas heredadas `/vida-personal`, `/vida-academica`, `/vida-laboral`, `/vida-politica` e `/historia` muestran ahora páginas de agencia (Equipo, Proceso, Casos, Trayectoria y Sobre nosotros).
+  - Panel privado: `/dashboard/:modulo` con barra lateral colapsable y nueve módulos conectados (Inicio, Casos, Proyectos, Proceso, Experiencia, Base de datos, Agentes de IA, Sitio público y Configuración).
+  - Los nombres internos de campos y pestañas de Google Sheets (`jacSummary`, `edilSummary`, `Vida académica`, etc.) se conservan por compatibilidad con los datos existentes; en la interfaz se presentan con etiquetas de agencia.
 - **Backend (`server.ts` + `server/`)**: Express + TypeScript organizado por servicios (`auth`, `sheets`, `ai`, `validation`, `config`).
   - Autenticación con hash `scrypt` + token HMAC-SHA256 en cookie `HttpOnly`, `SameSite=Lax`, más verificación de origen (`Origin`) contra CSRF.
   - Almacenamiento persistente local (`data/store.json`) y fotos subidas en `data/uploads/` (JPG, PNG o WebP, máximo 5 MB).
@@ -32,7 +33,7 @@ Configura estas variables en `.env` (local, ignorado por Git) o en **Settings �
 - `ADMIN_PASSWORD_HASH`: Hash `salt:hash` generado con `scrypt` para producción (o `ADMIN_PASSWORD` en desarrollo).
 - `OPENAI_API_KEY`: Clave del servidor para generar respuestas de los agentes personalizados.
 - `OPENAI_MODEL`: Modelo de OpenAI para los agentes personalizados (por defecto `gpt-6-luna`).
-- `GEMINI_API_KEY`: Clave del servidor para el agente **Auditor Full Stack del sitio Camilo Vidal** y las auditorías programadas.
+- `GEMINI_API_KEY`: Clave del servidor para el agente **Auditor Full Stack de Nexus Web Studio** y las auditorías programadas.
 - `GOOGLE_SHEETS_SPREADSHEET_ID`: ID de la hoja de cálculo.
 - `GOOGLE_SHEETS_SHEET_NAME`: Nombre de la pestaña (por defecto `Registros`).
 - `GOOGLE_SHEETS_INFORMATION_SHEET_NAME`: Pestaña donde se guarda la URL de la foto (por defecto `Información`).

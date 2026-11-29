@@ -3,35 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/profile-photo.png" />
-    <title>Andrés Camilo Vidal Canchón — Trayectoria comunitaria y servicio público</title>
+    <meta name="theme-color" content="#eef3f8" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f14'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' font-family='Space Grotesk, sans-serif' font-weight='700' font-size='24' fill='%233dd6ff'%3ENWS%3C/text%3E%3C/svg%3E"
+    />
+    <title>Nexus Web Studio — Desarrollo web fullstack y webapps</title>
     <meta
       name="description"
-      content="Sitio oficial de Andrés Camilo Vidal Canchón: biografía confirmada, trayectoria comunitaria en Juntas de Acción Comunal, proyectos y aspiración futura a edil de la Comuna 8 de Pasto."
+      content="Nexus Web Studio es una agencia de desarrollo web fullstack y webapps a medida: sitios editoriales, paneles administrativos, integraciones API y Google Sheets, UI/UX y automatización con IA."
     />
-    <meta property="og:title" content="Andrés Camilo Vidal Canchón — Trayectoria comunitaria" />
+    <meta property="og:title" content="Nexus Web Studio — Agencia de desarrollo web fullstack y webapps" />
     <meta
       property="og:description"
-      content="Biografía, trabajo comunitario, proyectos y aspiración futura a edil de la Comuna 8 de Pasto."
+      content="Diseñamos y construimos sitios web, webapps y paneles administrativos a medida, con integraciones, auditoría y mantenimiento."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
+      /*
+       * Tema automático por hora local del visitante.
+       * Día: 06:00 – 17:59. Noche: 18:00 – 05:59.
+       * Debe permanecer sincronizado con src/lib/theme.ts.
+       */
       (function () {
-        try {
-          var h = new Date().getHours();
-          if (h < 6 || h >= 18) {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
+        var DAY_START = 6;
+        var NIGHT_START = 18;
+
+        function syncTheme() {
+          var hour = new Date().getHours();
+          var isNight = hour < DAY_START || hour >= NIGHT_START;
+          document.documentElement.classList.toggle('dark', isNight);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', isNight ? '#0b0f14' : '#eef3f8');
           }
-        } catch (e) {}
+        }
+
+        syncTheme();
+        window.setInterval(syncTheme, 60_000);
       })();
     </script>
   </head>
@@ -40,4 +56,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

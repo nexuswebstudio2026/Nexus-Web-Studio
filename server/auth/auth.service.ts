@@ -68,7 +68,39 @@ export class AuthService {
 
   needsInitialSetup(): boolean {
     if (this.isEnvConfigured()) return false;
+    const { spreadsheetId, serviceAccountEmail, privateKey } = this.config.googleSheets;
+    if (spreadsheetId && serviceAccountEmail && privateKey) return false;
     return this.readLocalAuth() === null;
+  }
+
+  hasConfiguredUsername(username: string): boolean {
+    const cleanUser = username.trim();
+    if (!cleanUser) return false;
+    if (this.config.adminUsername === cleanUser) return true;
+    return this.readLocalAuth()?.username === cleanUser;
+  }
+
+  async registerUserWithSheet(
+    username: string,
+    password: string,
+    createUser: (user: string, passwordHash: string) => Promise<boolean>
+  ): Promise<{ ok: boolean; code?: 'invalid' | 'exists'; error?: string; username?: string }> {
+    const cleanUser = username.trim();
+    if (cleanUser.length < 3 || cleanUser.length > 50) {
+      return { ok: false, code: 'invalid', error: 'El usuario debe tener entre 3 y 50 caracteres.' };
+    }
+    if (password.length < 8 || password.length > 128) {
+      return { ok: false, code: 'invalid', error: 'La contraseña debe tener entre 8 y 128 caracteres.' };
+    }
+    if (this.hasConfiguredUsername(cleanUser)) {
+      return { ok: false, code: 'exists', error: 'Ese usuario ya está registrado.' };
+    }
+
+    const created = await createUser(cleanUser, hashPassword(password));
+    if (!created) {
+      return { ok: false, code: 'exists', error: 'Ese usuario ya está registrado.' };
+    }
+    return { ok: true, username: cleanUser };
   }
 
   private extractRequestToken(req: Request): string | null {
@@ -118,43 +150,46 @@ export class AuthService {
     return { ok: true, username: cleanUser };
   }
 
-  createLocalPasswordRecovery(remoteAddress: string | undefined): {
+  createLocalPasswordRecovery(remoteAddress: string | undefined, username: string): {
     ok: boolean; error?: string; code?: string; username?: string;
   } {
     const isLoopback = remoteAddress === '::1' || remoteAddress === '127.0.0.1' || remoteAddress === '::ffff:127.0.0.1';
     if (this.config.isProd || !isLoopback) {
       return { ok: false, error: 'La recuperación solo está disponible desde este equipo en modo local.' };
     }
-    if (this.isEnvConfigured()) {
-      return { ok: false, error: 'Las credenciales están definidas en variables de entorno. Actualiza ADMIN_PASSWORD o ADMIN_PASSWORD_HASH en el archivo .env.' };
-    }
-    const stored = this.readLocalAuth();
-    if (!stored) return { ok: false, error: 'No hay una cuenta local configurada para recuperar.' };
+    const cleanUser = username.trim();
+    if (!cleanUser) return { ok: false, error: 'Escribe el usuario que quieres recuperar.' };
 
     const code = crypto.randomBytes(24).toString('base64url');
     const recovery = {
+      username: cleanUser,
       codeHash: crypto.createHash('sha256').update(code).digest('hex'),
       expiresAt: Date.now() + 10 * 60 * 1000,
       attempts: 0,
     };
     fs.writeFileSync(this.recoveryFile, JSON.stringify(recovery), { mode: 0o600 });
-    return { ok: true, code, username: stored.username };
+    return { ok: true, code, username: cleanUser };
   }
 
-  resetLocalPassword(remoteAddress: string | undefined, code: string, newPassword: string): {
+  async resetLocalPassword(
+    remoteAddress: string | undefined,
+    username: string,
+    code: string,
+    newPassword: string,
+    updateSheetPassword?: (user: string, passwordHash: string) => Promise<boolean>
+  ): Promise<{
     ok: boolean; error?: string; username?: string;
-  } {
+  }> {
     const isLoopback = remoteAddress === '::1' || remoteAddress === '127.0.0.1' || remoteAddress === '::ffff:127.0.0.1';
     if (this.config.isProd || !isLoopback) {
       return { ok: false, error: 'La recuperación solo está disponible desde este equipo en modo local.' };
     }
-    if (this.isEnvConfigured()) {
-      return { ok: false, error: 'Las credenciales están definidas en variables de entorno. Actualízalas en el archivo .env.' };
-    }
     if (newPassword.length < 8 || newPassword.length > 128) {
       return { ok: false, error: 'La nueva contraseña debe tener entre 8 y 128 caracteres.' };
     }
-    let recovery: { codeHash?: string; expiresAt?: number; attempts?: number };
+    const cleanUser = username.trim();
+    if (!cleanUser) return { ok: false, error: 'Escribe el usuario de la cuenta.' };
+    let recovery: { username?: string; codeHash?: string; expiresAt?: number; attempts?: number };
     try {
       recovery = JSON.parse(fs.readFileSync(this.recoveryFile, 'utf8'));
     } catch {
@@ -164,6 +199,9 @@ export class AuthService {
       fs.rmSync(this.recoveryFile, { force: true });
       return { ok: false, error: 'El código expiró o fue bloqueado. Genera uno nuevo.' };
     }
+    if (recovery.username !== cleanUser) {
+      return { ok: false, error: 'El código no corresponde a ese usuario. Genera uno nuevo.' };
+    }
     const providedHash = crypto.createHash('sha256').update(code).digest();
     const expectedHash = Buffer.from(recovery.codeHash, 'hex');
     if (providedHash.length !== expectedHash.length || !crypto.timingSafeEqual(providedHash, expectedHash)) {
@@ -171,11 +209,20 @@ export class AuthService {
       fs.writeFileSync(this.recoveryFile, JSON.stringify(recovery), { mode: 0o600 });
       return { ok: false, error: 'El código de recuperación no es válido.' };
     }
+
+    const passwordHash = hashPassword(newPassword);
+    if (updateSheetPassword && await updateSheetPassword(cleanUser, passwordHash)) {
+      fs.rmSync(this.recoveryFile, { force: true });
+      return { ok: true, username: cleanUser };
+    }
+
     const stored = this.readLocalAuth();
-    if (!stored) return { ok: false, error: 'No hay una cuenta local configurada para recuperar.' };
+    if (!stored || stored.username !== cleanUser) {
+      return { ok: false, error: 'No se encontró esa cuenta en Google Sheets ni en el almacenamiento local.' };
+    }
     fs.writeFileSync(this.authFile, JSON.stringify({
       username: stored.username,
-      passwordHash: hashPassword(newPassword),
+      passwordHash,
       createdAt: new Date().toISOString(),
     }, null, 2), { mode: 0o600 });
     fs.rmSync(this.recoveryFile, { force: true });
@@ -230,9 +277,6 @@ export class AuthService {
           return { ok: true, username: cleanUser };
         }
         if (sheetOutcome === 'invalid') {
-          // Allow env fallback only if env credentials match directly
-          const envCheck = this.verifyCredentials(cleanUser, password);
-          if (envCheck.ok) return envCheck;
           return { ok: false, error: 'Credenciales inválidas.' };
         }
       } catch {

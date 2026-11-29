@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PublicLayout } from './components/PublicLayout';
-import { ProfileFavicon } from './components/ProfileFavicon';
+import { BusinessBrandProvider } from './context/BusinessBrand';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PublicDataProvider } from './context/PublicDataContext';
 import { useAutoTheme } from './lib/theme';
@@ -9,9 +9,13 @@ import { DashboardPage } from './pages/admin/DashboardPage';
 import { HistoriaPage } from './pages/public/HistoriaPage';
 import { HomePage } from './pages/public/HomePage';
 import { LoginPage } from './pages/public/LoginPage';
+import { ContactosPage } from './pages/public/ContactosPage';
+import { PreciosPage } from './pages/public/PreciosPage';
 import { ProyectosPage } from './pages/public/ProyectosPage';
+import { ServiciosPage } from './pages/public/ServiciosPage';
 import { VidaAcademicaPage } from './pages/public/VidaAcademicaPage';
 import { VidaLaboralPage } from './pages/public/VidaLaboralPage';
+import { VidaPersonalPage } from './pages/public/VidaPersonalPage';
 import { VidaPoliticaPage } from './pages/public/VidaPoliticaPage';
 
 interface RedirectState {
@@ -35,8 +39,9 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-muted)]">
-        Verificando credenciales de acceso...
+      <div className="site-shell items-center justify-center">
+        <p className="eyebrow">Acceso privado</p>
+        <p className="mt-3 text-sm text-[var(--text-muted)]">Verificando credenciales de acceso…</p>
       </div>
     );
   }
@@ -73,6 +78,46 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/proyectos-web"
+        element={
+          <PublicLayout>
+            <ProyectosPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/servicios"
+        element={
+          <PublicLayout>
+            <ServiciosPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/precios"
+        element={
+          <PublicLayout>
+            <PreciosPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/sobre-nosotros"
+        element={
+          <PublicLayout>
+            <HistoriaPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/contactos"
+        element={
+          <PublicLayout>
+            <ContactosPage />
+          </PublicLayout>
+        }
+      />
+      <Route
         path="/vida-academica"
         element={
           <PublicLayout>
@@ -80,7 +125,14 @@ function AppRoutes() {
           </PublicLayout>
         }
       />
-      <Route path="/vida-personal" element={<Navigate to="/vida-academica" replace />} />
+      <Route
+        path="/vida-personal"
+        element={
+          <PublicLayout>
+            <VidaPersonalPage />
+          </PublicLayout>
+        }
+      />
       <Route
         path="/vida-laboral"
         element={
@@ -142,8 +194,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <PublicDataProvider>
-          <ProfileFavicon />
-          <AppRoutes />
+          <BusinessBrandProvider><AppRoutes /></BusinessBrandProvider>
         </PublicDataProvider>
       </AuthProvider>
     </BrowserRouter>

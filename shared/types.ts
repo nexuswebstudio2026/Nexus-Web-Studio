@@ -173,3 +173,31 @@ export interface AuthSessionState {
   needsInitialSetup: boolean;
   envConfigured: boolean;
 }
+
+export interface BusinessSettings {
+  name: string;
+  legalName: string;
+  nit: string;
+  slogan: string;
+  description: string;
+  email: string;
+  phone: string;
+  website: string;
+  address: string;
+  city: string;
+  region: string;
+  country: string;
+  postalCode: string;
+  logo: string;
+}
+
+export interface ProfileSettings {
+  username: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  role: string;
+  address: string;
+  bio: string;
+  photo: string;
+}

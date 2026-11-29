@@ -1,10 +1,16 @@
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import type { ProjectRecord, ProjectRecordType, RecordVisibility } from '../../../shared/types';
 import { sortProjectRecords } from '../../../shared/projects';
 import { useAuth } from '../../context/AuthContext';
 
 const TYPES: ProjectRecordType[] = ['Junta de Acción Comunal', 'Nexus Web Studio', 'Campaña política como edil', 'Otro'];
+const TYPE_LABELS: Record<ProjectRecordType, string> = {
+  'Junta de Acción Comunal': 'Proyecto institucional',
+  'Nexus Web Studio': 'Nexus Web Studio',
+  'Campaña política como edil': 'Webapp a medida',
+  Otro: 'Otro',
+};
 const EMPTY = {
   type: 'Junta de Acción Comunal' as ProjectRecordType,
   title: '',
@@ -19,6 +25,7 @@ const EMPTY = {
 
 export function AdminProjectsCrudTab() {
   const { authFetch } = useAuth();
+  const formId = useId();
   const [records, setRecords] = useState<ProjectRecord[]>([]);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -44,7 +51,7 @@ export function AdminProjectsCrudTab() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setError('');
@@ -105,66 +112,211 @@ export function AdminProjectsCrudTab() {
     }
   };
 
-  return <div className="space-y-8">
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="space-y-2">
-        <p className="text-xs uppercase tracking-widest text-[var(--accent-gold)]">Google Sheets · Proyectos</p>
-        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">Gestión de proyectos</h1>
-        <p className="text-sm text-[var(--text-muted)]">Administra proyectos de la Junta de Acción Comunal, Nexus Web Studio y la campaña cívica. Los cambios se guardan en la hoja “Proyectos”.</p>
-      </div>
-      <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-4 py-2 text-sm"><RefreshCw className="w-4 h-4"/>Actualizar</button>
-    </header>
+  const fieldId = (name: string) => `${formId}-${name}`;
 
-    {error && <p role="alert" className="p-4 rounded-lg border border-[var(--status-error)] text-sm text-[var(--status-error)]">{error}</p>}
-    {message && <p role="status" className="p-4 rounded-lg border border-[var(--border-hairline)] text-sm">{message}</p>}
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="eyebrow">Google Sheets · Proyectos</p>
+          <p className="body-copy text-sm">
+          Administra proyectos web, integraciones, auditorías y mantenimiento de Nexus Web Studio. Los cambios se guardan en la hoja “Proyectos”.
+          </p>
+        </div>
+        <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm shrink-0">
+          <RefreshCw className="size-3.5" aria-hidden="true" />
+          Actualizar
+        </button>
+      </header>
 
-    <form onSubmit={submit} className="p-5 sm:p-7 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] space-y-5">
-      <h2 className="font-editorial text-2xl font-semibold">{editingId ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <label className="block space-y-1 text-xs font-medium">Tipo de proyecto
-          <select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as ProjectRecordType })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-            {TYPES.map((type) => <option key={type}>{type}</option>)}
-          </select>
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Título
-          <input required minLength={2} maxLength={180} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Organización o entidad
-          <input value={form.organization} onChange={(event) => setForm({ ...form, organization: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Cronología de inicio
-          <input value={form.chronology_start} onChange={(event) => setForm({ ...form, chronology_start: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Cronología final
-          <input value={form.chronology_end} onChange={(event) => setForm({ ...form, chronology_end: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Estado
-          <input required maxLength={100} value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Orden de visualización
-          <input required type="number" min="0" max="9999" value={form.sort_order} onChange={(event) => setForm({ ...form, sort_order: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-        <label className="block space-y-1 text-xs font-medium">Visibilidad
-          <select value={form.visibility} onChange={(event) => setForm({ ...form, visibility: event.target.value as RecordVisibility })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-            <option value="publica">Pública</option><option value="privada">Privada</option>
-          </select>
-        </label>
-        <label className="md:col-span-2 block space-y-1 text-xs font-medium">Detalles
-          <textarea required minLength={5} maxLength={2500} rows={4} value={form.detail} onChange={(event) => setForm({ ...form, detail: event.target.value })} className="w-full px-3 py-2 text-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)]" />
-        </label>
-      </div>
-      <div className="flex gap-3 justify-end">
-        <button disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-[var(--brand-green)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Plus className="w-4 h-4"/>{saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear proyecto'}</button>
-        {editingId && <button type="button" onClick={() => { setEditingId(null); setForm(EMPTY); }} className="rounded-md border border-[var(--border-hairline)] px-4 py-2 text-sm">Cancelar</button>}
-      </div>
-    </form>
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {message && <div className="notice notice-success" role="status">{message}</div>}
 
-    <section className="space-y-4">
-      <h2 className="font-editorial text-2xl font-semibold">Proyectos almacenados ({records.length})</h2>
-      {loading ? <p className="text-sm text-[var(--text-muted)]">Cargando registros de Google Sheets…</p> : records.length === 0 ? <p className="p-6 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-muted)]">Aún no hay proyectos registrados.</p> : <ul className="space-y-3">{records.map((record) => <li key={record.id} className="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] flex flex-col sm:flex-row justify-between gap-4">
-        <div className="space-y-1"><p className="text-xs text-[var(--accent-gold)]">#{record.id} · {record.type} · {record.status} · {record.visibility} · Orden {record.sort_order}</p><h3 className="font-editorial text-xl font-semibold">{record.title}</h3><p className="text-sm text-[var(--text-muted)]">{[record.organization, record.chronology_start, record.chronology_end].filter(Boolean).join(' · ')}</p><p className="text-sm text-[var(--text-muted)]">{record.detail}</p></div>
-        <div className="flex gap-2 shrink-0"><button type="button" onClick={() => edit(record)} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] px-3 py-2 text-xs"><Pencil className="w-3.5 h-3.5"/>Editar</button><button type="button" onClick={() => void remove(record)} className="inline-flex items-center gap-1 rounded-md border border-[var(--status-error)] px-3 py-2 text-xs text-[var(--status-error)]"><Trash2 className="w-3.5 h-3.5"/>Eliminar</button></div>
-      </li>)}</ul>}
-    </section>
-  </div>;
+      <form onSubmit={submit} className="surface card-pad space-y-6">
+        <div className="space-y-2 border-b border-[var(--border-hairline)] pb-5">
+          <p className="eyebrow">{editingId ? 'Editando proyecto' : 'Nuevo proyecto'}</p>
+          <h2 className="card-title">{editingId ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('type')} className="field-label">Tipo de proyecto</label>
+            <select
+              id={fieldId('type')}
+              value={form.type}
+              onChange={(event) => setForm({ ...form, type: event.target.value as ProjectRecordType })}
+              className="select"
+            >
+              {TYPES.map((type) => <option key={type} value={type}>{TYPE_LABELS[type]}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('title')} className="field-label">Título</label>
+            <input
+              id={fieldId('title')}
+              required
+              minLength={2}
+              maxLength={180}
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('organization')} className="field-label">Cliente u organización</label>
+            <input
+              id={fieldId('organization')}
+              value={form.organization}
+              onChange={(event) => setForm({ ...form, organization: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('chronology_start')} className="field-label">Cronología de inicio</label>
+            <input
+              id={fieldId('chronology_start')}
+              value={form.chronology_start}
+              onChange={(event) => setForm({ ...form, chronology_start: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('chronology_end')} className="field-label">Cronología final</label>
+            <input
+              id={fieldId('chronology_end')}
+              value={form.chronology_end}
+              onChange={(event) => setForm({ ...form, chronology_end: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('status')} className="field-label">Estado</label>
+            <input
+              id={fieldId('status')}
+              required
+              maxLength={100}
+              value={form.status}
+              onChange={(event) => setForm({ ...form, status: event.target.value })}
+              className="input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('sort_order')} className="field-label">Orden de visualización</label>
+            <input
+              id={fieldId('sort_order')}
+              required
+              type="number"
+              min="0"
+              max="9999"
+              value={form.sort_order}
+              onChange={(event) => setForm({ ...form, sort_order: event.target.value })}
+              className="input font-mono-tabular"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={fieldId('visibility')} className="field-label">Visibilidad</label>
+            <select
+              id={fieldId('visibility')}
+              value={form.visibility}
+              onChange={(event) => setForm({ ...form, visibility: event.target.value as RecordVisibility })}
+              className="select"
+            >
+              <option value="publica">Pública</option>
+              <option value="privada">Privada</option>
+            </select>
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <label htmlFor={fieldId('detail')} className="field-label">Detalles</label>
+            <textarea
+              id={fieldId('detail')}
+              required
+              minLength={5}
+              maxLength={2500}
+              rows={4}
+              value={form.detail}
+              onChange={(event) => setForm({ ...form, detail: event.target.value })}
+              className="textarea"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-3 border-t border-[var(--border-hairline)] pt-5">
+          {editingId && (
+            <button
+              type="button"
+              onClick={() => { setEditingId(null); setForm(EMPTY); }}
+              className="btn btn-ghost btn-sm"
+            >
+              Cancelar
+            </button>
+          )}
+          <button disabled={saving} className="btn btn-primary btn-sm">
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear proyecto'}
+          </button>
+        </div>
+      </form>
+
+      <section className="space-y-4" aria-labelledby="projects-records-title">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+          <h2 id="projects-records-title" className="card-title">Proyectos almacenados</h2>
+          <span className="badge">{records.length}</span>
+        </div>
+
+        {loading ? (
+          <div className="notice flex items-center gap-3" role="status">
+            <RefreshCw className="size-4 animate-spin text-[var(--accent-gold)]" aria-hidden="true" />
+            Cargando registros de Google Sheets…
+          </div>
+        ) : records.length === 0 ? (
+          <div className="surface-soft card-pad space-y-2">
+            <p className="card-title text-xl">Sin proyectos registrados</p>
+            <p className="body-copy text-sm">Aún no hay proyectos registrados en la hoja.</p>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {records.map((record) => (
+              <li key={record.id} className="surface-soft card-pad flex flex-col gap-4 sm:flex-row sm:justify-between">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="badge font-mono-tabular">#{record.id}</span>
+                    <span className="badge">{TYPE_LABELS[record.type]}</span>
+                    <span className="badge">{record.status}</span>
+                    <span className="badge">{record.visibility === 'publica' ? 'Pública' : 'Privada'}</span>
+                    <span className="badge font-mono-tabular">Orden {record.sort_order}</span>
+                  </div>
+                  <h3 className="font-editorial text-xl font-semibold text-[var(--text-ink)]">{record.title}</h3>
+                  <p className="body-copy text-sm">
+                    {[record.organization, record.chronology_start, record.chronology_end].filter(Boolean).join(' · ')}
+                  </p>
+                  <p className="body-copy text-sm">{record.detail}</p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => edit(record)}
+                    aria-label={`Editar proyecto "${record.title}"`}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Pencil className="size-3.5 shrink-0" aria-hidden="true" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void remove(record)}
+                    aria-label={`Eliminar proyecto "${record.title}"`}
+                    className="btn btn-secondary btn-sm text-[var(--status-error)]"
+                  >
+                    <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
 }

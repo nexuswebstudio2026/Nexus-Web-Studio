@@ -1,93 +1,105 @@
-import { PublicPortrait } from '../../components/PublicPortrait';
-import { usePublicData } from '../../context/PublicDataContext';
+import { Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useBusinessBrand } from '../../context/BusinessBrand';
 
-const BIO_TIMELINE = [
+const PRINCIPLES = [
   {
-    date: '17 de abril de 1994',
-    title: 'Nacimiento en Girardot, Cundinamarca',
-    text: 'Nació en el municipio de Girardot, departamento de Cundinamarca.',
+    title: 'Calidad',
+    text: 'Código claro, revisiones cuidadosas y decisiones técnicas documentadas en cada entrega.',
   },
   {
-    date: 'Educación primaria',
-    title: 'Escuela Rafael Pombo de Girardot',
-    text: 'Completó sus estudios de educación básica primaria en la Escuela Rafael Pombo de Girardot.',
+    title: 'Claridad',
+    text: 'Alcance comprensible, comunicación sencilla y entregables que se pueden evaluar.',
   },
   {
-    date: '2012',
-    title: 'Grado de bachiller en el colegio INEM de Pasto',
-    text: 'Se graduó como bachiller en 2012 en el colegio INEM de San Juan de Pasto.',
-  },
-  {
-    date: 'Formación multidisciplinaria',
-    title: 'Saberes complementarios y estudios actuales en ESAP',
-    text: 'Ha adquirido conocimientos en contaduría, administración de empresas, mercadeo, derecho, programación web y administración pública. Actualmente cursa cuarto semestre de Administración Pública en la ESAP (estudio en curso).',
-  },
-  {
-    date: 'Octubre de 2017',
-    title: 'Regreso a Girardot',
-    text: 'Regresó a Girardot en octubre de 2017 y fortaleció su participación en el trabajo barrial.',
-  },
-  {
-    date: 'Marzo de 2018 – 2022',
-    title: 'Secretario de Junta de Acción Comunal',
-    text: 'Elegido secretario de la Junta de Acción Comunal de su barrio en marzo de 2018; desempeñó esta labor hasta 2022.',
-  },
-  {
-    date: 'Abril de 2022 – 13 de marzo de 2026',
-    title: 'Presidente de Junta de Acción Comunal',
-    text: 'Elegido presidente en abril de 2022 con inicio de periodo el 1 de julio de 2022. Su mandato concluyó anticipadamente el 13 de marzo de 2026 al presentar su renuncia por amenazas personales.',
-  },
-  {
-    date: 'Horizonte octubre de 2027',
-    title: 'Aspiración a edil de la Comuna 8 de Pasto',
-    text: 'Proyecta una aspiración futura para postularse como edil de la Comuna 8 de Pasto en las elecciones locales previstas para octubre de 2027. Se presenta como aspiración en construcción.',
+    title: 'Mantenibilidad',
+    text: 'Proyectos que se ajustan y crecen sin tener que reconstruirlos desde cero.',
   },
 ];
 
 export function HistoriaPage() {
-  const { settings } = usePublicData();
+  const { brand } = useBusinessBrand();
 
   return (
-    <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-12">
-      <header className="border-b border-[var(--border-hairline)] pb-8">
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_15rem] gap-8 items-center">
-          <div className="space-y-4">
-            <p className="text-xs font-medium tracking-widest uppercase text-[var(--accent-gold)]">
-              Biografía completa · Datos confirmados
-            </p>
-            <h1 className="font-editorial text-4xl sm:text-5xl font-semibold text-[var(--text-ink)]">
-              Historia de Andrés Camilo Vidal Canchón
-            </h1>
-            <p className="text-base text-[var(--text-muted)] max-w-prose leading-relaxed">
-              Relato cronológico fiel a los hitos educativos y comunitarios confirmados, redactado sin agregar cargos, títulos, cifras ni circunstancias externas no verificadas.
-            </p>
-          </div>
-          <PublicPortrait src={settings?.authorizedPhotoUrl} />
+    <article className="page-container section-pad">
+      <header className="grid grid-cols-1 gap-8 border-b border-[var(--border-hairline)] pb-10 md:grid-cols-[minmax(0,1fr)_15rem] md:items-center">
+        <div className="space-y-5">
+          <p className="eyebrow">Sobre nosotros · Nexus Web Studio</p>
+          <h1 className="section-title">Sobre Nexus Web Studio</h1>
+          <p className="lead">
+            Somos una agencia de desarrollo web fullstack enfocada en sitios y webapps a medida.
+            Combinamos diseño editorial, paneles administrativos e integraciones para construir
+            productos útiles, claros y sostenibles.
+          </p>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+        <div className="surface card-pad flex min-h-40 flex-col items-center justify-center gap-3 text-center">
+          {brand.logo ? (
+            <img src={brand.logo} alt="" className="max-h-20 w-auto object-contain" />
+          ) : (
+            <span
+              className="font-editorial text-4xl font-semibold tracking-[0.08em] text-[var(--accent-gold)]"
+              aria-hidden="true"
+            >
+              NWS
+            </span>
+          )}
+          <span className="stat-label">Estudio web</span>
         </div>
       </header>
 
-      <ol className="space-y-6">
-        {BIO_TIMELINE.map((entry, idx) => (
-          <li
-            key={entry.title}
-            className="p-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] space-y-2"
-          >
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-              <span className="font-mono-tabular font-semibold text-[var(--accent-gold)]">
-                0{idx + 1}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular">{entry.date}</span>
-            </div>
-            <h2 className="font-editorial text-2xl font-semibold text-[var(--text-ink)]">
-              {entry.title}
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-prose leading-relaxed">
-              {entry.text}
-            </p>
-          </li>
-        ))}
-      </ol>
+      <section aria-labelledby="enfoque-titulo" className="mt-14 space-y-6">
+        <div className="space-y-3">
+          <h2 id="enfoque-titulo" className="section-title">Nuestro enfoque</h2>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+        <div className="body-copy max-w-prose space-y-5">
+          <p>
+            Cada proyecto empieza con una conversación sobre lo que debe resolver: una presencia web
+            clara, un espacio para gestionar contenidos o una aplicación que apoye un proceso concreto.
+            A partir de ahí definimos la estructura, la interfaz y las integraciones necesarias.
+          </p>
+          <p>
+            Trabajamos con tecnología web moderna, accesibilidad y diseño adaptable. Nuestro objetivo
+            es que cada sitio o webapp pueda mantenerse y evolucionar con el tiempo, sin depender de
+            soluciones opacas ni de cambios difíciles de aplicar.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="principios-titulo" className="mt-14 space-y-7 border-t border-[var(--border-hairline)] pt-12">
+        <div className="space-y-3">
+          <h2 id="principios-titulo" className="section-title">Principios que nos guían</h2>
+          <p className="body-copy text-sm">
+            Tres criterios presentes en cada decisión, desde el primer boceto hasta el mantenimiento.
+          </p>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {PRINCIPLES.map((principle) => (
+            <li key={principle.title} className="surface card-pad space-y-3">
+              <Check className="size-5 text-[var(--accent-gold)]" aria-hidden="true" />
+              <h3 className="card-title">{principle.title}</h3>
+              <p className="body-copy text-sm">{principle.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="contacto-titulo" className="mt-14 space-y-6 border-t border-[var(--border-hairline)] pt-12">
+        <div className="space-y-3">
+          <h2 id="contacto-titulo" className="section-title">¿Necesitas un proyecto web?</h2>
+          <div className="rule-gold" aria-hidden="true" />
+        </div>
+        <p className="body-copy max-w-prose">
+          Cuéntanos qué quieres construir o qué necesita mejorar tu sitio actual. Podemos revisar el
+          alcance, proponer una solución y acompañarte durante la entrega.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link to="/contactos" className="btn btn-primary">Ir a contactos</Link>
+          <Link to="/servicios" className="btn btn-secondary">Ver servicios</Link>
+        </div>
+      </section>
     </article>
   );
 }

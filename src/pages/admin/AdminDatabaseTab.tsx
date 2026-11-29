@@ -1,5 +1,5 @@
 import { Database, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 interface Props {
   authFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -27,6 +27,8 @@ export function AdminDatabaseTab({ authFetch }: Props) {
   const [loadingTabs, setLoadingTabs] = useState(true);
   const [loadingTable, setLoadingTable] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const baseId = useId();
 
   const loadTabs = useCallback(async (preferredTab?: string) => {
     setLoadingTabs(true);
@@ -87,88 +89,135 @@ export function AdminDatabaseTab({ authFetch }: Props) {
     if (tab) await loadTable(tab);
   };
 
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    setSelectedTab(tabs[nextIndex]);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
+  const selectedTabId = `${baseId}-tab-${tabs.indexOf(selectedTab)}`;
+
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[var(--text-ink)]">
-            Base de datos
-          </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Consulta las pestañas de Google Sheets y sus datos en modo de solo lectura.
+    <div className="space-y-8">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="eyebrow">Google Sheets · Solo lectura</p>
+          <p className="body-copy text-sm">
+            Consulta en solo lectura las pestañas de la base de datos de la agencia y su contenido, sin modificar las hojas originales.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void refresh()}
           disabled={loadingTabs || loadingTable}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:bg-[var(--bg-surface)] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+          className="btn btn-secondary btn-sm shrink-0"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loadingTabs || loadingTable ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`size-3.5 ${loadingTabs || loadingTable ? 'animate-spin' : ''}`} aria-hidden="true" />
           Actualizar lectura
         </button>
       </header>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-[var(--status-error)] bg-[var(--bg-elevated)] p-4 text-sm text-[var(--status-error)]">
-          {error}
+        <div className="notice notice-error space-y-3" role="alert">
+          <p className="font-semibold">No se pudo completar la lectura</p>
+          <p className="text-sm">{error}</p>
+          <button type="button" onClick={() => void refresh()} className="text-link text-sm">
+            Reintentar consulta
+          </button>
         </div>
       )}
 
-      <section aria-label="Pestañas de Google Sheets" className="space-y-3">
-        <h2 className="text-sm font-semibold text-[var(--text-ink)]">Hojas disponibles</h2>
-        {loadingTabs && <p className="text-sm text-[var(--text-muted)]">Consultando pestañas…</p>}
-        {!loadingTabs && tabs.length > 0 && (
-          <div role="tablist" aria-label="Hojas del archivo" className="flex flex-wrap gap-2">
-            {tabs.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={selectedTab === tab}
-                onClick={() => setSelectedTab(tab)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors cursor-pointer ${selectedTab === tab
-                  ? 'border-[var(--accent-gold)] bg-[var(--bg-elevated)] text-[var(--text-ink)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'}`}
-              >
-                <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                {tab}
-              </button>
-            ))}
+      <section aria-labelledby={`${baseId}-tabs-title`} className="space-y-3">
+        <h2 id={`${baseId}-tabs-title`} className="stat-label">Hojas disponibles</h2>
+        {loadingTabs ? (
+          <div className="notice flex items-center gap-3" role="status">
+            <Database className="size-4 shrink-0 text-[var(--accent-gold)]" aria-hidden="true" />
+            Consultando pestañas del archivo…
           </div>
-        )}
-        {!loadingTabs && tabs.length === 0 && !error && (
-          <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 text-sm text-[var(--text-muted)]">
-            No se encontraron pestañas en el archivo de Google Sheets.
-          </p>
+        ) : tabs.length > 0 ? (
+          <div
+            role="tablist"
+            aria-label="Hojas del archivo"
+            aria-labelledby={`${baseId}-tabs-title`}
+            className="flex flex-wrap gap-2"
+          >
+            {tabs.map((tab, index) => {
+              const isSelected = selectedTab === tab;
+              return (
+                <button
+                  key={tab}
+                  ref={(node) => { tabRefs.current[index] = node; }}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${index}`}
+                  aria-selected={isSelected}
+                  aria-controls={`${baseId}-panel`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setSelectedTab(tab)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  className={`chip ${isSelected ? 'chip-active' : ''}`}
+                >
+                  <Database className="size-3.5 shrink-0" aria-hidden="true" />
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="surface-soft card-pad space-y-2">
+            <p className="card-title text-xl">Sin pestañas disponibles</p>
+            <p className="body-copy text-sm">No se encontraron pestañas en el archivo de Google Sheets.</p>
+          </div>
         )}
       </section>
 
       {selectedTab && (
-        <section aria-label={`Contenido de ${selectedTab}`} className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-editorial text-2xl font-semibold text-[var(--text-ink)]">{selectedTab}</h2>
-            {!loadingTable && table && <span className="text-xs text-[var(--text-muted)]">{table.rows.length} filas</span>}
+        <section
+          role="tabpanel"
+          id={`${baseId}-panel`}
+          aria-labelledby={selectedTabId}
+          tabIndex={0}
+          className="space-y-3 focus:outline-none"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="card-title">{selectedTab}</h2>
+            {!loadingTable && table && <span className="badge">{table.rows.length} filas</span>}
           </div>
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-auto max-h-[65vh]">
+          <div className="table-wrap max-h-[65vh] overflow-auto">
             {loadingTable ? (
-              <p className="p-6 text-sm text-[var(--text-muted)]">Cargando datos…</p>
+              <div className="card-pad flex items-center gap-3" role="status">
+                <RefreshCw className="size-4 animate-spin text-[var(--accent-gold)]" aria-hidden="true" />
+                <p className="body-copy text-sm">Cargando datos de la hoja…</p>
+              </div>
             ) : table && table.headers.length > 0 ? (
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tabular text-[var(--text-muted)]">
+              <table className="data-table">
+                <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
+                  <tr>
                     {table.headers.map((header, index) => (
-                      <th key={`${header}-${index}`} scope="col" className="py-3 px-3 whitespace-nowrap">{header || `Columna ${index + 1}`}</th>
+                      <th key={`${header}-${index}`} scope="col" className="font-mono-tabular">
+                        {header || `Columna ${index + 1}`}
+                      </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
+                <tbody>
                   {table.rows.length === 0 ? (
-                    <tr><td colSpan={table.headers.length} className="py-8 px-4 text-center text-[var(--text-muted)]">Esta hoja no tiene filas con datos.</td></tr>
+                    <tr>
+                      <td colSpan={table.headers.length} className="py-8 text-center text-[var(--text-muted)]">
+                        Esta hoja no tiene filas con datos.
+                      </td>
+                    </tr>
                   ) : table.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="hover:bg-[var(--bg-surface)]/60">
+                    <tr key={rowIndex}>
                       {table.headers.map((_, columnIndex) => (
-                        <td key={columnIndex} className="py-3 px-3 min-w-24 max-w-sm whitespace-pre-wrap break-words text-[var(--text-ink)]">
+                        <td key={columnIndex} className="min-w-24 max-w-sm whitespace-pre-wrap break-words font-mono-tabular">
                           {row[columnIndex] || <span className="text-[var(--text-muted)]">—</span>}
                         </td>
                       ))}
@@ -177,7 +226,9 @@ export function AdminDatabaseTab({ authFetch }: Props) {
                 </tbody>
               </table>
             ) : (
-              <p className="p-6 text-sm text-[var(--text-muted)]">La hoja seleccionada está vacía.</p>
+              <div className="card-pad">
+                <p className="body-copy text-sm">La hoja seleccionada está vacía o no expone encabezados.</p>
+              </div>
             )}
           </div>
         </section>

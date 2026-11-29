@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, Database, Eye, EyeOff, Clock3 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { PoliticalRecord, SheetsStatusInfo, SiteSettings } from '../../../shared/types';
 import { useAuth } from '../../context/AuthContext';
 
@@ -56,7 +58,7 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
     r.status.toLowerCase().includes('pendiente')
   ).length;
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setFeedback(null);
@@ -86,91 +88,92 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
     }
   };
 
+  const metrics = [
+    { label: 'Registros públicos', value: String(publicCount), icon: Eye },
+    { label: 'Registros privados', value: String(privateCount), icon: EyeOff },
+    { label: 'Pendientes de confirmar', value: String(pendingCount), icon: Clock3 },
+  ];
+
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[var(--text-ink)]">
-          Inicio / Panel administrativo
-        </h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Resumen real de registros publicados y configuración editable del sitio público.
-        </p>
-      </header>
-
-      {/* Metrics grid (real counts only, tabular numerals) */}
-      <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-          <dt className="text-xs text-[var(--text-muted)]">Registros públicos</dt>
-          <dd className="font-mono-tabular text-2xl font-semibold text-[var(--text-ink)] mt-1">
-            {publicCount}
-          </dd>
-        </div>
-        <div className="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-          <dt className="text-xs text-[var(--text-muted)]">Registros privados</dt>
-          <dd className="font-mono-tabular text-2xl font-semibold text-[var(--text-ink)] mt-1">
-            {privateCount}
-          </dd>
-        </div>
-        <div className="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-          <dt className="text-xs text-[var(--text-muted)]">Pendientes de confirmar</dt>
-          <dd className="font-mono-tabular text-2xl font-semibold text-[var(--accent-gold)] mt-1">
-            {pendingCount}
-          </dd>
-        </div>
-        <div className="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
-          <dt className="text-xs text-[var(--text-muted)]">Origen de datos</dt>
-          <dd className="text-sm font-semibold text-[var(--text-ink)] mt-2">
-            {sheetsStatus?.source === 'google-sheets' ? 'Google Sheets activo' : 'Almacenamiento local'}
-          </dd>
-        </div>
-      </dl>
-
-      {/* Editable settings form */}
-      <form
-        onSubmit={handleSaveSettings}
-        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-6 space-y-6"
-      >
-        <div className="border-b border-[var(--border-hairline)] pb-4">
-          <h2 className="font-editorial text-2xl font-semibold text-[var(--text-ink)]">
-            Configuración de proyectos, redes sociales y medios autorizados
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            Los cambios se reflejan en Inicio, Vida académica, Proyectos y el pie de página.
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="eyebrow">Resumen ejecutivo</p>
+          <p className="body-copy text-sm">
+            Cifras calculadas sobre los registros reales y configuración editable del sitio público.
           </p>
         </div>
+        <Link to="/dashboard/configuracion?seccion=business" className="text-link inline-flex items-center gap-1.5 text-sm">
+          Configuración avanzada
+          <ArrowUpRight className="size-4" aria-hidden="true" />
+        </Link>
+      </header>
+
+      <section aria-labelledby="overview-metrics" className="space-y-4">
+        <h2 id="overview-metrics" className="stat-label">Indicadores del archivo</h2>
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {metrics.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="surface-soft card-pad space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="stat-label">{label}</dt>
+                <Icon className="size-4 text-[var(--accent-gold)]" aria-hidden="true" />
+              </div>
+              <dd className="stat-value font-mono-tabular">{value}</dd>
+            </div>
+          ))}
+          <div className="surface-soft card-pad space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="stat-label">Origen de datos</p>
+              <Database className="size-4 text-[var(--accent-gold)]" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-semibold text-[var(--text-ink)]">
+              {sheetsStatus?.source === 'google-sheets' ? 'Google Sheets activo' : 'Almacenamiento local'}
+            </p>
+            <p className="body-copy text-xs">
+              {sheetsStatus?.lastSyncAt
+                ? `Última sincronización: ${new Date(sheetsStatus.lastSyncAt).toLocaleString('es-CO')}`
+                : sheetsStatus?.cacheBehavior || 'Sincronización bajo demanda desde el panel.'}
+            </p>
+          </div>
+        </dl>
+      </section>
+
+      <form onSubmit={handleSaveSettings} className="surface card-pad space-y-6">
+        <header className="space-y-2 border-b border-[var(--border-hairline)] pb-5">
+          <p className="eyebrow">Canales y medios</p>
+          <h2 className="card-title">Configuración de proyectos web, redes e imagen de marca</h2>
+          <p className="body-copy text-sm">
+            Los cambios se reflejan en Inicio, Proceso, Proyectos web y el pie de página público.
+          </p>
+          <div className="rule-gold" aria-hidden="true" />
+        </header>
 
         {feedback && (
           <div
-            role="status"
-            className={`p-3.5 rounded-lg border text-xs ${
-              feedback.type === 'success'
-                ? 'border-[var(--status-success)] text-[var(--status-success)]'
-                : 'border-[var(--status-error)] text-[var(--status-error)]'
-            }`}
+            role={feedback.type === 'error' ? 'alert' : 'status'}
+            className={`notice ${feedback.type === 'error' ? 'notice-error' : 'notice-success'}`}
           >
             {feedback.text}
           </div>
         )}
 
-        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
-          <h3 className="text-sm font-semibold text-[var(--text-ink)]">
-            Enlaces editables a redes sociales
-          </h3>
+        <section className="space-y-3" aria-labelledby="overview-social">
+          <h3 id="overview-social" className="card-title text-xl">Enlaces editables a redes sociales</h3>
+          <p className="body-copy text-xs">
+            Solo se publican los enlaces con una URL válida; el campo queda listo para completar los demás.
+          </p>
           <div className="space-y-3">
             {form.socialLinks.map((link, idx) => (
               <div
                 key={link.id}
-                className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="surface-soft grid grid-cols-1 items-center gap-3 p-3 md:grid-cols-12"
               >
-                <div className="md:col-span-3 flex items-center">
-                  <span className="text-xs font-semibold text-[var(--text-ink)]">
+                <div className="md:col-span-3">
+                  <label htmlFor={`social-url-${link.id}`} className="field-label mb-0">
                     {link.network}
-                  </span>
+                  </label>
                 </div>
                 <div className="md:col-span-9">
-                  <label htmlFor={`social-url-${link.id}`} className="sr-only">
-                    URL de {link.network}
-                  </label>
                   <input
                     id={`social-url-${link.id}`}
                     type="url"
@@ -181,22 +184,20 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
                       setForm({ ...form, socialLinks: next });
                     }}
                     placeholder={link.network === 'WhatsApp' ? 'https://wa.me/573...' : 'https://...'}
-                    className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-ink)]"
+                    className="input font-mono-tabular"
                   />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
-          <h3 className="text-sm font-semibold text-[var(--text-ink)]">
-            Fotografía autorizada
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label htmlFor="auth-photo-url" className="block text-xs font-medium text-[var(--text-ink)]">
-                URL de fotografía autorizada (opcional)
+        <section className="space-y-4 border-t border-[var(--border-hairline)] pt-5" aria-labelledby="overview-photo">
+          <h3 id="overview-photo" className="card-title text-xl">Imagen autorizada de la agencia</h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="auth-photo-url" className="field-label">
+                URL de imagen autorizada (opcional)
               </label>
               <input
                 id="auth-photo-url"
@@ -204,11 +205,11 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
                 value={form.authorizedPhotoUrl}
                 onChange={(e) => setForm({ ...form, authorizedPhotoUrl: e.target.value })}
                 placeholder="https://… o /profile-photo.png"
-                className="w-full px-3 py-2 text-xs rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
+                className="input"
               />
             </div>
-            <div className="space-y-1">
-              <label htmlFor="auth-photo-caption" className="block text-xs font-medium text-[var(--text-ink)]">
+            <div className="space-y-1.5">
+              <label htmlFor="auth-photo-caption" className="field-label">
                 Pie de imagen o leyenda
               </label>
               <input
@@ -216,20 +217,15 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
                 type="text"
                 value={form.authorizedPhotoCaption}
                 onChange={(e) => setForm({ ...form, authorizedPhotoCaption: e.target.value })}
-                className="w-full px-3 py-2 text-xs rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-ink)]"
+                className="input"
               />
             </div>
           </div>
+        </section>
 
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-5 py-2.5 rounded-md text-sm font-semibold bg-[var(--brand-green)] text-white dark:text-[#0b140f] hover:bg-[var(--brand-green-hover)] disabled:opacity-60 cursor-pointer"
-          >
-            {saving ? 'Guardando...' : 'Guardar configuración'}
+        <div className="flex justify-end border-t border-[var(--border-hairline)] pt-5">
+          <button type="submit" disabled={saving} className="btn btn-primary btn-sm">
+            {saving ? 'Guardando…' : 'Guardar configuración'}
           </button>
         </div>
       </form>

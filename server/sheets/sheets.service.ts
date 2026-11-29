@@ -88,6 +88,8 @@ function normalizeStoredRecord(value: unknown): PoliticalRecord {
   } as PoliticalRecord;
 }
 
+export type SpreadsheetRequest = (resource: string, init?: RequestInit) => Promise<Response>;
+
 export class SheetsRepositoryService {
   private readonly storePath: string;
   private cachedStore: LocalStoreData | null = null;
@@ -137,6 +139,22 @@ export class SheetsRepositoryService {
   isSheetsConfigured(): boolean {
     const { spreadsheetId, serviceAccountEmail, privateKey } = this.config.googleSheets;
     return Boolean(spreadsheetId && serviceAccountEmail && privateKey);
+  }
+
+  async withAuthenticatedSpreadsheet<T>(
+    action: (request: SpreadsheetRequest) => Promise<T>
+  ): Promise<T> {
+    const { spreadsheetId } = this.config.googleSheets;
+    if (!spreadsheetId || !this.isSheetsConfigured()) {
+      throw new Error('Google Sheets no está configurado en este servidor.');
+    }
+    const token = await this.getServiceAccountAccessToken();
+    const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+    return action((resource, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('Authorization', `Bearer ${token}`);
+      return fetch(`${baseUrl}${resource}`, { ...init, headers });
+    });
   }
 
   async listSpreadsheetTabs(): Promise<string[]> {
@@ -828,6 +846,7 @@ export class SheetsRepositoryService {
         sort_order: Number.isFinite(sort) ? sort : 100,
       }];
     }).sort((a, b) => a.sort_order - b.sort_order);
+    return records;
   }
 
   async getAcademicRecords(publicOnly = false): Promise<AcademicRecord[]> {
@@ -1381,6 +1400,84 @@ export class SheetsRepositoryService {
     });
     if (!writeRes.ok) throw new Error(`No se pudo actualizar el usuario en ${sheet.tabName} (HTTP ${writeRes.status}).`);
     return { synced: true, action: 'updated' };
+  }
+
+  async userExistsInUsersSheet(username: string): Promise<boolean> {
+    if (!this.isSheetsConfigured()) {
+      throw new Error('Google Sheets no está configurado.');
+    }
+    const token = await this.getServiceAccountAccessToken();
+    const sheet = await this.resolveUsersTabAndHeaders(token);
+    return sheet.rows.some((row) => (row[sheet.userIdx] || '').trim() === username.trim());
+  }
+
+  async createUserInUsersSheet(
+    username: string,
+    passwordHash: string,
+    profileUrl: string
+  ): Promise<boolean> {
+    if (!this.isSheetsConfigured()) {
+      throw new Error('Google Sheets no está configurado.');
+    }
+    const { spreadsheetId } = this.config.googleSheets;
+    const token = await this.getServiceAccountAccessToken();
+    const sheet = await this.resolveUsersTabAndHeaders(token);
+    if (sheet.rows.some((row) => (row[sheet.userIdx] || '').trim() === username.trim())) {
+      return false;
+    }
+
+    const width = Math.max(
+      sheet.headers.length,
+      sheet.userIdx + 1,
+      sheet.passIdx + 1,
+      sheet.urlIdx + 1
+    );
+    const newRow = new Array<string>(width).fill('');
+    newRow[sheet.userIdx] = username.trim();
+    newRow[sheet.passIdx] = passwordHash;
+    if (sheet.urlIdx >= 0) newRow[sheet.urlIdx] = profileUrl;
+
+    const escapedTab = sheet.tabName.replace(/'/g, "''");
+    const targetRowNumber = sheet.rows.length + 2;
+    const range = encodeURIComponent(`'${escapedTab}'!A${targetRowNumber}`);
+    const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId!)}`;
+    const writeRes = await fetch(`${baseUrl}/values/${range}?valueInputOption=RAW`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values: [newRow] }),
+    });
+    if (!writeRes.ok) {
+      throw new Error(`No se pudo registrar el usuario en ${sheet.tabName} (HTTP ${writeRes.status}).`);
+    }
+    return true;
+  }
+
+  async updateUserPasswordInUsersSheet(username: string, passwordHash: string): Promise<boolean> {
+    if (!this.isSheetsConfigured()) {
+      throw new Error('Google Sheets no está configurado.');
+    }
+    const { spreadsheetId } = this.config.googleSheets;
+    const token = await this.getServiceAccountAccessToken();
+    const sheet = await this.resolveUsersTabAndHeaders(token);
+    const existingIndex = sheet.rows.findIndex(
+      (row) => (row[sheet.userIdx] || '').trim() === username.trim()
+    );
+    if (existingIndex < 0) return false;
+
+    const column = this.columnIndexToLetter(sheet.passIdx);
+    const rowNumber = existingIndex + 2;
+    const escapedTab = sheet.tabName.replace(/'/g, "''");
+    const range = encodeURIComponent(`'${escapedTab}'!${column}${rowNumber}`);
+    const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId!)}`;
+    const response = await fetch(`${baseUrl}/values/${range}?valueInputOption=RAW`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values: [[passwordHash]] }),
+    });
+    if (!response.ok) {
+      throw new Error(`No se pudo actualizar la contraseña del usuario (HTTP ${response.status}).`);
+    }
+    return true;
   }
 
   async updateUserProfileUrlInUsersSheet(username: string, profileUrl: string): Promise<void> {
