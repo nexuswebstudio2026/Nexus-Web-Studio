@@ -16,7 +16,7 @@ Sitio corporativo y panel administrativo de **Nexus Web Studio**, agencia de des
 
 ## SEO y visibilidad
 
-- `public/robots.txt` permite indexar el sitio público y excluye `/api`, `/dashboard`, `/panel`, `/iniciar-sesion` y las rutas heredadas de contenido personal.
+- `public/robots.txt` permite indexar el sitio público y excluye únicamente las rutas privadas o técnicas `/api`, `/dashboard`, `/panel` y `/iniciar-sesion`. Las seis páginas públicas canónicas se declaran en `sitemap.xml`.
 - `public/sitemap.xml` lista las seis páginas públicas canónicas: `/`, `/proyectos-web`, `/servicios`, `/precios`, `/sobre-nosotros` y `/contactos`.
 - `index.html` incluye `canonical`, Open Graph, Twitter Card, directiva `robots` y datos estructurados JSON-LD (`Organization`, `WebSite` y los cuatro servicios).
 - `src/lib/seo.ts` aplica título, descripción, canonical y `noindex` según la ruta. Las rutas heredadas `/proyectos` y `/historia` apuntan como canónicas a `/proyectos-web` y `/sobre-nosotros`.
