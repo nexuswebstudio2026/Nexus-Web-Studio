@@ -541,6 +541,22 @@
     color: var(--accent-gold);
   }
 
+  /* El pie del sidebar sigue la misma alineación que los módulos. */
+  .admin-footer .btn,
+  .admin-footer-collapse .btn {
+    padding-inline: 0.85rem;
+  }
+
+  .admin-sidebar[data-labels="true"] .admin-footer .btn,
+  .admin-sidebar[data-labels="true"] .admin-footer-collapse {
+    justify-content: flex-start;
+  }
+
+  .admin-sidebar[data-labels="false"] .admin-footer .btn,
+  .admin-sidebar[data-labels="false"] .admin-footer-collapse {
+    justify-content: center;
+  }
+
   .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--border-hairline);

@@ -250,6 +250,7 @@ export function DashboardPage() {
           id="admin-sidebar"
           aria-label="Navegación del panel privado"
           inert={isMobile && !mobileOpen}
+          data-labels={showLabels ? 'true' : 'false'}
           className={`admin-sidebar fixed inset-y-0 left-0 z-50 flex h-dvh w-[19rem] max-w-[85vw] flex-col transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 ${
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           } ${collapsed ? 'md:w-20' : 'md:w-72'}`}
@@ -338,17 +339,17 @@ export function DashboardPage() {
             </nav>
           </div>
 
-          <div className="border-t border-[var(--border-hairline)] p-4">
+          <div className="admin-footer border-t border-[var(--border-hairline)] p-4">
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className={`btn btn-ghost btn-sm w-full ${showLabels ? '' : 'justify-center'}`}
+              className="btn btn-ghost btn-sm w-full"
               aria-label="Cerrar sesión"
             >
               <LogOut className="size-4 shrink-0" aria-hidden="true" />
               <span className={showLabels ? '' : 'sr-only'}>Cerrar sesión</span>
             </button>
-            <div className="mt-3 flex items-center justify-center gap-2">
+            <div className="admin-footer-collapse mt-3 flex items-center gap-2">
               {collapsed && !isMobile ? (
                 <button
                   type="button"
