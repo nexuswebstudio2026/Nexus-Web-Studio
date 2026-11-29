@@ -25,8 +25,9 @@ test('private and legacy personal pages are excluded from search indexes', () =>
   assert.equal(getSeoMetadata('/vida-politica').noindex, true);
 });
 
-test('unknown routes fall back to the home description without being indexed', () => {
+test('unknown routes use not-found metadata without being indexed', () => {
   const fallback = getSeoMetadata('/ruta-inexistente');
-  assert.equal(fallback.description, getSeoMetadata('/').description);
+  assert.equal(fallback.title, 'Página no encontrada');
+  assert.match(fallback.description, /no existe/);
   assert.equal(fallback.noindex, true);
 });

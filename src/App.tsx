@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/admin/DashboardPage';
 import { HistoriaPage } from './pages/public/HistoriaPage';
 import { HomePage } from './pages/public/HomePage';
 import { LoginPage } from './pages/public/LoginPage';
+import { NotFoundPage } from './pages/public/NotFoundPage';
 import { ContactosPage } from './pages/public/ContactosPage';
 import { PreciosPage } from './pages/public/PreciosPage';
 import { ProyectosPage } from './pages/public/ProyectosPage';
@@ -184,7 +185,14 @@ function AppRoutes() {
         }
       />
       <Route path="/panel" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="*"
+        element={
+          <PublicLayout>
+            <NotFoundPage />
+          </PublicLayout>
+        }
+      />
     </Routes>
   );
 }

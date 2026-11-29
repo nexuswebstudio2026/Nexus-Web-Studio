@@ -67,6 +67,14 @@ const NOINDEX_PATHS = new Set([
   '/vida-politica',
 ]);
 
+const NOT_FOUND_METADATA: SeoMetadata = {
+  path: '/404',
+  title: 'Página no encontrada',
+  description:
+    'La página solicitada no existe o cambió de ubicación. Explora el inicio, los proyectos web y los servicios de Nexus Web Studio.',
+  noindex: true,
+};
+
 export function getSeoMetadata(pathname: string): SeoMetadata {
   const path = pathname.replace(/\/+$/, '') || '/';
   const canonicalPath = CANONICAL_PATHS[path] ?? path;
@@ -79,12 +87,7 @@ export function getSeoMetadata(pathname: string): SeoMetadata {
 
   if (page) return { ...page, path: canonicalPath, noindex };
 
-  return {
-    path: canonicalPath,
-    title: PAGES['/'].title,
-    description: PAGES['/'].description,
-    noindex: true,
-  };
+  return { ...NOT_FOUND_METADATA, path: canonicalPath };
 }
 
 function setMeta(attribute: 'name' | 'property', key: string, content: string): void {
