@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AcademicRecord, AcademicRecordType, CommunityManagementRecord, EmploymentRecord, EmploymentRecordType, EmploymentSector, ProjectRecord, ProjectRecordType, PoliticalRecord, SheetsStatusInfo, SiteSettings } from '../../shared/types';
+import type { AcademicRecord, AcademicRecordType, CommunityManagementRecord, ContactInquiry, EmploymentRecord, EmploymentRecordType, EmploymentSector, ProjectRecord, ProjectRecordType, PoliticalRecord, SheetsStatusInfo, SiteSettings } from '../../shared/types';
 import type { ServerConfig } from '../config/env';
 import { INITIAL_RECORDS, INITIAL_SETTINGS } from '../data/seed-data.js';
 import { compareRecordsById, inferEmploymentSector, sortRecordsById } from '../../shared/employment.js';
@@ -26,7 +26,12 @@ const EMPLOYMENT_HEADERS = [
 
 const PROJECT_HEADERS = [
   'id', 'type', 'title', 'organization', 'chronology_start', 'chronology_end',
-  'status', 'detail', 'visibility', 'sort_order',
+  'status', 'detail', 'visibility', 'sort_order', 'url',
+] as const;
+
+const CONTACT_HEADERS = [
+  'id', 'created_at', 'applicant_type', 'email', 'address',
+  'applicant_name', 'phone', 'whatsapp', 'project_description',
 ] as const;
 
 const COMMUNITY_MANAGEMENT_HEADERS = [
@@ -1103,7 +1108,7 @@ export class SheetsRepositoryService {
       if (!createRes.ok) throw new Error(`No se pudo crear la hoja ${projectsSheetName} (HTTP ${createRes.status}).`);
     }
 
-    const headerRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${projectsSheetName}'!A1:J1`)}`, {
+    const headerRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${projectsSheetName}'!A1:Z1`)}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!headerRes.ok) throw new Error(`No se pudo leer la hoja ${projectsSheetName} (HTTP ${headerRes.status}).`);
@@ -1118,21 +1123,28 @@ export class SheetsRepositoryService {
       if (!initRes.ok) throw new Error(`No se pudieron crear los encabezados de ${projectsSheetName}.`);
       return;
     }
-    if (PROJECT_HEADERS.some((header) => !headers.includes(header))) {
-      throw new Error(`La hoja ${projectsSheetName} debe tener los encabezados: ${PROJECT_HEADERS.join(', ')}.`);
+    const missing = PROJECT_HEADERS.filter((header) => !headers.includes(header));
+    if (missing.length > 0) {
+      const start = this.columnIndexToLetter(headers.length);
+      const migrateRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${projectsSheetName}'!${start}1`)}?valueInputOption=RAW`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: [[...missing]] }),
+      });
+      if (!migrateRes.ok) throw new Error(`No se pudieron añadir las columnas nuevas a ${projectsSheetName}.`);
     }
   }
 
   private projectRecordToRow(record: ProjectRecord): string[] {
     return [record.id, record.type, record.title, record.organization, record.chronology_start,
-      record.chronology_end, record.status, record.detail, record.visibility, String(record.sort_order)];
+      record.chronology_end, record.status, record.detail, record.visibility, String(record.sort_order), record.url];
   }
 
   private async readProjectRecords(): Promise<ProjectRecord[]> {
     const { spreadsheetId, projectsSheetName } = this.config.googleSheets;
     const token = await this.getServiceAccountAccessToken();
     await this.ensureProjectsSheet(token);
-    const range = encodeURIComponent(`'${projectsSheetName}'!A1:J1000`);
+    const range = encodeURIComponent(`'${projectsSheetName}'!A1:Z1000`);
     const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId!)}/values/${range}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -1155,7 +1167,7 @@ export class SheetsRepositoryService {
       return [{
         id, type: types.includes(rawType) ? rawType : 'Otro', title, organization: read(row, 'organization'),
         chronology_start: read(row, 'chronology_start'), chronology_end: read(row, 'chronology_end'),
-        status: read(row, 'status') || 'En curso', detail: read(row, 'detail'),
+        status: read(row, 'status') || 'En curso', detail: read(row, 'detail'), url: read(row, 'url'),
         visibility: read(row, 'visibility').toLowerCase() === 'privada' ? 'privada' as const : 'publica' as const,
         sort_order: Number.isFinite(sortOrder) ? sortOrder : 100,
       }];
@@ -1221,7 +1233,7 @@ export class SheetsRepositoryService {
     const token = await this.getServiceAccountAccessToken();
     await this.ensureProjectsSheet(token);
     const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId!)}`;
-    const range = encodeURIComponent(`'${projectsSheetName}'!A1:J1000`);
+    const range = encodeURIComponent(`'${projectsSheetName}'!A1:Z1000`);
     const clearRes = await fetch(`${baseUrl}/values/${range}:clear`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
     if (!clearRes.ok) throw new Error(`No se pudo limpiar la hoja de proyectos (HTTP ${clearRes.status}).`);
     const values = [[...PROJECT_HEADERS], ...sortProjectRecords(records).map((record) => this.projectRecordToRow(record))];
@@ -1253,6 +1265,87 @@ export class SheetsRepositoryService {
     if (!records.some((record) => record.id === id)) return false;
     await this.writeProjectRecords(records.filter((record) => record.id !== id));
     return true;
+  }
+
+  private async ensureContactSheet(token: string): Promise<void> {
+    const { spreadsheetId, contactSheetName } = this.config.googleSheets;
+    if (!spreadsheetId) throw new Error('Falta configurar GOOGLE_SHEETS_SPREADSHEET_ID.');
+    const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+    const escapedTab = contactSheetName.replace(/'/g, "''");
+    const metadataRes = await fetch(`${baseUrl}?fields=sheets.properties(sheetId,title)`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!metadataRes.ok) throw new Error(`No se pudieron consultar las hojas (HTTP ${metadataRes.status}).`);
+    const metadata = (await metadataRes.json()) as { sheets?: Array<{ properties?: { title?: string } }> };
+    const exists = metadata.sheets?.some((sheet) => sheet.properties?.title === contactSheetName);
+    if (!exists) {
+      const createRes = await fetch(`${baseUrl}:batchUpdate`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requests: [{ addSheet: { properties: { title: contactSheetName, gridProperties: { frozenRowCount: 1 } } } }] }),
+      });
+      if (!createRes.ok) throw new Error(`No se pudo crear la hoja ${contactSheetName} (HTTP ${createRes.status}).`);
+    }
+
+    const headerRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${escapedTab}'!A1:Z1`)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!headerRes.ok) throw new Error(`No se pudo leer la hoja ${contactSheetName} (HTTP ${headerRes.status}).`);
+    const headerBody = (await headerRes.json()) as { values?: string[][] };
+    const headers = (headerBody.values?.[0] || []).map((value) => value.trim().toLowerCase());
+    if (headers.length === 0) {
+      const initRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${escapedTab}'!A1`)}?valueInputOption=RAW`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: [[...CONTACT_HEADERS]] }),
+      });
+      if (!initRes.ok) throw new Error(`No se pudieron crear los encabezados de ${contactSheetName}.`);
+      return;
+    }
+    const missing = CONTACT_HEADERS.filter((header) => !headers.includes(header));
+    if (missing.length > 0) {
+      const start = this.columnIndexToLetter(headers.length);
+      const migrateRes = await fetch(`${baseUrl}/values/${encodeURIComponent(`'${escapedTab}'!${start}1`)}?valueInputOption=RAW`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: [[...missing]] }),
+      });
+      if (!migrateRes.ok) throw new Error(`No se pudieron añadir las columnas nuevas a ${contactSheetName}.`);
+    }
+  }
+
+  private contactInquiryToRow(inquiry: ContactInquiry): string[] {
+    return [
+      inquiry.id, inquiry.created_at, inquiry.applicant_type, inquiry.email, inquiry.address,
+      inquiry.applicant_name, inquiry.phone, inquiry.whatsapp, inquiry.project_description,
+    ];
+  }
+
+  async createContactInquiry(
+    input: Omit<ContactInquiry, 'id' | 'created_at'>
+  ): Promise<ContactInquiry> {
+    if (!this.isSheetsConfigured()) throw new Error('Google Sheets no está configurado.');
+    const { spreadsheetId, contactSheetName } = this.config.googleSheets;
+    const token = await this.getServiceAccountAccessToken();
+    await this.ensureContactSheet(token);
+
+    const inquiry: ContactInquiry = {
+      ...input,
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+    };
+    const escapedTab = contactSheetName.replace(/'/g, "''");
+    const range = encodeURIComponent(`'${escapedTab}'!A:I`);
+    const response = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId!)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: [this.contactInquiryToRow(inquiry)] }),
+      }
+    );
+    if (!response.ok) throw new Error(`No se pudo guardar la solicitud de contacto (HTTP ${response.status}).`);
+    return inquiry;
   }
 
   private async resolveUsersTabAndHeaders(token: string): Promise<{

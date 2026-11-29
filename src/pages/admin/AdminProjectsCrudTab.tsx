@@ -19,6 +19,7 @@ const EMPTY = {
   chronology_end: '',
   status: 'En curso',
   detail: '',
+  url: '',
   visibility: 'publica' as RecordVisibility,
   sort_order: '10',
 };
@@ -85,6 +86,7 @@ export function AdminProjectsCrudTab() {
       chronology_end: record.chronology_end,
       status: record.status,
       detail: record.detail,
+      url: record.url,
       visibility: record.visibility,
       sort_order: String(record.sort_order),
     });
@@ -171,6 +173,19 @@ export function AdminProjectsCrudTab() {
               onChange={(event) => setForm({ ...form, organization: event.target.value })}
               className="input"
             />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <label htmlFor={fieldId('url')} className="field-label">URL del proyecto</label>
+            <input
+              id={fieldId('url')}
+              type="url"
+              maxLength={500}
+              placeholder="https://ejemplo.com"
+              value={form.url}
+              onChange={(event) => setForm({ ...form, url: event.target.value })}
+              className="input"
+            />
+            <p className="body-copy text-xs">Enlace público mostrado en la ficha del proyecto. Solo http o https.</p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor={fieldId('chronology_start')} className="field-label">Cronología de inicio</label>
@@ -290,6 +305,16 @@ export function AdminProjectsCrudTab() {
                   <p className="body-copy text-sm">
                     {[record.organization, record.chronology_start, record.chronology_end].filter(Boolean).join(' · ')}
                   </p>
+                  {record.url && (
+                    <a
+                      href={record.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-link inline-flex text-sm font-medium"
+                    >
+                      {record.url}
+                    </a>
+                  )}
                   <p className="body-copy text-sm">{record.detail}</p>
                 </div>
                 <div className="flex shrink-0 gap-2">

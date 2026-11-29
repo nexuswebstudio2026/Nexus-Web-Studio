@@ -20,6 +20,7 @@ import {
   validatePoliticalRecordInput,
   validateSiteSettingsInput,
 } from './server/validation/records.js';
+import { validateContactInquiryInput } from './server/validation/contact.js';
 
 const academicRecordTypes: AcademicRecordType[] = [
   'Primaria', 'Bachillerato', 'Pregrado', 'Posgrado', 'Curso', 'Seminario', 'Diplomado', 'Área de conocimiento', 'Otro',
@@ -92,13 +93,24 @@ function validateProjectInput(raw: Record<string, unknown>): Omit<ProjectRecord,
   const detail = clean(raw.detail, 2500);
   const sortOrder = Number(raw.sort_order);
   const rawVisibility = clean(raw.visibility, 20).toLowerCase();
+  const rawUrl = clean(raw.url, 500);
+  let url = '';
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+      url = parsed.toString();
+    } catch {
+      return null;
+    }
+  }
   if (!projectRecordTypes.includes(type) || title.length < 2 || !status || detail.length < 5 ||
       !Number.isFinite(sortOrder) || sortOrder < 0 || sortOrder > 9999 ||
       !['publica', 'privada'].includes(rawVisibility)) return null;
   return {
     type, title, organization: clean(raw.organization, 180),
     chronology_start: clean(raw.chronology_start, 120), chronology_end: clean(raw.chronology_end, 120),
-    status, detail, visibility: rawVisibility as RecordVisibility, sort_order: Math.round(sortOrder),
+    status, detail, url, visibility: rawVisibility as RecordVisibility, sort_order: Math.round(sortOrder),
   };
 }
 
@@ -201,6 +213,34 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
     } catch (error) {
       res.status(503).json({
         error: error instanceof Error ? error.message : 'No fue posible cargar las gestiones desde Google Sheets.',
+      });
+    }
+  });
+
+  // Contact inquiries are appended to their own tab in Google Sheets.
+  app.post('/api/public/contact-inquiries', async (req, res) => {
+    const body = req.body && typeof req.body === 'object'
+      ? req.body as Record<string, unknown>
+      : {};
+    const validation = validateContactInquiryInput(body);
+    if (!validation.ok || !validation.data) {
+      res.status(400).json({
+        error: 'Revisa los campos marcados e inténtalo de nuevo.',
+        fields: validation.errors || {},
+      });
+      return;
+    }
+    if (!sheetsService.isSheetsConfigured()) {
+      res.status(503).json({ error: 'Google Sheets no está configurado para recibir solicitudes.' });
+      return;
+    }
+    try {
+      const inquiry = await sheetsService.createContactInquiry(validation.data);
+      res.status(201).json({ ok: true, id: inquiry.id, created_at: inquiry.created_at });
+    } catch (error) {
+      console.error('No se pudo guardar la solicitud de contacto:', error);
+      res.status(503).json({
+        error: 'No fue posible guardar tu solicitud en este momento. Inténtalo de nuevo más tarde.',
       });
     }
   });

@@ -1,11 +1,27 @@
-import { FolderKanban } from 'lucide-react';
+import { ExternalLink, FolderKanban } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ProjectRecord } from '../../../shared/types';
+import type { ProjectRecord, ProjectRecordType } from '../../../shared/types';
 import { sortProjectRecords } from '../../../shared/projects';
 import { useBusinessBrand } from '../../context/BusinessBrand';
 
+const TYPE_LABELS: Record<ProjectRecordType, string> = {
+  'Junta de Acción Comunal': 'Proyecto institucional',
+  'Nexus Web Studio': 'Nexus Web Studio',
+  'Campaña política como edil': 'Webapp a medida',
+  Otro: 'Proyecto web',
+};
+
 function chronology(record: ProjectRecord) {
   return [record.chronology_start, record.chronology_end].filter(Boolean).join(' – ') || 'Fecha no especificada';
+}
+
+function projectUrl(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export function ProyectosPage() {
@@ -37,9 +53,9 @@ export function ProyectosPage() {
           <p className="eyebrow">Portafolio · Proyectos web y webapps</p>
           <h1 className="section-title">Proyectos web y webapps</h1>
           <p className="lead">
-            Sitios editoriales, paneles administrativos, integraciones y automatizaciones desarrollados
-            por Nexus Web Studio. Esta sección se actualiza con la información publicada desde el
-            panel administrativo.
+            Sitios editoriales, paneles administrativos, integraciones y automatizaciones. Cada ficha
+            muestra los datos publicados en la hoja «Proyectos» de Google Sheets y se actualiza desde
+            el panel administrativo.
           </p>
           <div className="rule-gold" aria-hidden="true" />
         </div>
@@ -68,20 +84,41 @@ export function ProyectosPage() {
         {!loading && !error && (records.length ? (
           <ol className="space-y-4">
             {records.map((record, index) => (
-              <li key={record.id} className="surface-soft card-pad space-y-4">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
-                  <FolderKanban className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                  <span className="badge">Proyecto web</span>
-                  <span className="font-mono-tabular" aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">{chronology(record)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{record.status}</span>
+              <li key={record.id} className="surface-soft card-pad space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
+                    <FolderKanban className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                    <span className="badge">{TYPE_LABELS[record.type] ?? 'Proyecto web'}</span>
+                    <span className="font-mono-tabular" aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">{chronology(record)}</span>
+                  </div>
+                  <span className="badge">{record.status || 'Sin estado'}</span>
                 </div>
-                <h2 className="card-title">{`Caso de trabajo ${String(index + 1).padStart(2, '0')}`}</h2>
+                <div>
+                  <p className="stat-label">{`Proyecto ${String(index + 1).padStart(2, '0')}`}</p>
+                  <h2 className="card-title mt-2">{record.title}</h2>
+                  {record.organization && (
+                    <p className="mt-2 text-sm font-medium text-[var(--accent-gold)]">
+                      {record.organization}
+                    </p>
+                  )}
+                </div>
                 <p className="body-copy max-w-prose text-sm sm:text-base">
-                  Diseño y desarrollo de una experiencia web a medida, con estructura clara y
-                  contenidos fáciles de gestionar.
+                  {record.detail || 'Sin descripción publicada en la hoja de proyectos.'}
                 </p>
+                {projectUrl(record.url) && (
+                  <div className="border-t hairline pt-4">
+                    <a
+                      href={projectUrl(record.url) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-link inline-flex max-w-full items-center gap-2 break-all text-sm font-medium"
+                    >
+                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                      {record.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                    </a>
+                  </div>
+                )}
               </li>
             ))}
           </ol>

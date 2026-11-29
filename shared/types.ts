@@ -83,8 +83,26 @@ export interface ProjectRecord {
   chronology_end: string;
   status: string;
   detail: string;
+  url: string;
   visibility: RecordVisibility;
   sort_order: number;
+}
+
+export type ContactApplicantType =
+  | 'Persona natural'
+  | 'Persona jurídica'
+  | 'Establecimiento de comercio';
+
+export interface ContactInquiry {
+  id: string;
+  created_at: string;
+  applicant_type: ContactApplicantType;
+  email: string;
+  address: string;
+  applicant_name: string;
+  phone: string;
+  whatsapp: string;
+  project_description: string;
 }
 
 export interface EmploymentRecord {
