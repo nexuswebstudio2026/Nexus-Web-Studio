@@ -14,6 +14,15 @@ Sitio corporativo y panel administrativo de **Nexus Web Studio**, agencia de des
   - Almacenamiento persistente local (`data/store.json`) y fotos subidas en `data/uploads/` (JPG, PNG o WebP, máximo 5 MB).
   - Sincronización opcional con Google Sheets API v4 mediante JWT RSA-SHA256 de cuenta de servicio. La pestaña de información usa `GOOGLE_SHEETS_INFORMATION_SHEET_NAME` (por defecto `Información`) y guarda la URL pública de la foto en `B2` cuando las credenciales están configuradas.
 
+## SEO y visibilidad
+
+- `public/robots.txt` permite indexar el sitio público y excluye `/api`, `/dashboard`, `/panel`, `/iniciar-sesion` y las rutas heredadas de contenido personal.
+- `public/sitemap.xml` lista las seis páginas públicas canónicas: `/`, `/proyectos-web`, `/servicios`, `/precios`, `/sobre-nosotros` y `/contactos`.
+- `index.html` incluye `canonical`, Open Graph, Twitter Card, directiva `robots` y datos estructurados JSON-LD (`Organization`, `WebSite` y los cuatro servicios).
+- `src/lib/seo.ts` aplica título, descripción, canonical y `noindex` según la ruta. Las rutas heredadas `/proyectos` y `/historia` apuntan como canónicas a `/proyectos-web` y `/sobre-nosotros`.
+- La verificación en Google Search Console requiere el token TXT/DNS que Google entrega al propietario; no se guarda en el repositorio.
+- El Perfil de Negocio de Google se crea o reclama desde la cuenta de Google del negocio con datos reales (nombre, categoría, área de servicio, teléfono y verificación). No se inventaron datos de contacto ni ubicación en el sitio.
+
 ## Estructura de Google Sheets requerida
 
 Si conectas Google Sheets, la primera fila de la hoja debe contener exactamente estos 9 encabezados:

@@ -1,36 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { BusinessSettings } from '../../shared/types';
+import { applySeoMetadata, getSeoMetadata } from '../lib/seo';
 
 type Brand = Pick<BusinessSettings, 'name' | 'logo'>;
 const fallbackName = 'Nexus Web Studio';
 const BrandContext = createContext<{ brand: Brand; updateBrand: (value: Brand) => void } | null>(null);
-
-const ROUTE_TITLES: Record<string, string> = {
-  '/': 'Inicio',
-  '/proyectos-web': 'Proyectos web',
-  '/proyectos': 'Proyectos',
-  '/servicios': 'Servicios',
-  '/precios': 'Precios',
-  '/sobre-nosotros': 'Sobre nosotros',
-  '/historia': 'Sobre nosotros',
-  '/contactos': 'Contactos',
-  '/vida-personal': 'Equipo',
-  '/equipo': 'Equipo',
-  '/vida-academica': 'Proceso',
-  '/proceso': 'Proceso',
-  '/vida-laboral': 'Casos',
-  '/casos': 'Casos',
-  '/vida-politica': 'Trayectoria',
-  '/trayectoria': 'Trayectoria',
-  '/iniciar-sesion': 'Iniciar sesión',
-};
-
-function sectionForPath(pathname: string): string | null {
-  const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === '/panel' || path.startsWith('/dashboard')) return 'Panel';
-  return ROUTE_TITLES[path] ?? null;
-}
 
 export function BusinessBrandProvider({ children }: { children: ReactNode }) {
   const [brand, setBrand] = useState<Brand>({ name: fallbackName, logo: '' });
@@ -57,8 +32,7 @@ export function BusinessBrandProvider({ children }: { children: ReactNode }) {
   }, [updateBrand]);
 
   useEffect(() => {
-    const section = sectionForPath(location.pathname);
-    document.title = section ? `${section} · ${brand.name}` : brand.name;
+    applySeoMetadata(getSeoMetadata(location.pathname), brand.name);
   }, [brand.name, location.pathname]);
 
   useEffect(() => {

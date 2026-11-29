@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /panel
+Disallow: /iniciar-sesion
+Disallow: /vida-personal
+Disallow: /vida-academica
+Disallow: /vida-laboral
+Disallow: /vida-politica
+
+Sitemap: https://nexuswebstudio.vercel.app/sitemap.xml
