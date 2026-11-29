@@ -15,6 +15,7 @@ import {
   SettingsSheetsService,
 } from './server/sheets/settings.service.js';
 import type { AcademicRecord, AcademicRecordType, EmploymentRecord, EmploymentRecordType, EmploymentSector, ProjectRecord, ProjectRecordType, RecordVisibility } from './shared/types';
+import { normalizeGithubUrl, normalizeHttpUrl } from './shared/projects.js';
 import { validateBusinessSettings, validateProfileSettings } from './server/validation/admin-settings.js';
 import {
   validatePoliticalRecordInput,
@@ -96,23 +97,18 @@ function validateProjectInput(raw: Record<string, unknown>): Omit<ProjectRecord,
   const sortOrder = Number(raw.sort_order);
   const rawVisibility = clean(raw.visibility, 20).toLowerCase();
   const rawUrl = clean(raw.url, 500);
-  let url = '';
-  if (rawUrl) {
-    try {
-      const parsed = new URL(rawUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) return null;
-      url = parsed.toString();
-    } catch {
-      return null;
-    }
-  }
+  const url = normalizeHttpUrl(rawUrl);
+  if (rawUrl && !url) return null;
+  const rawGithubUrl = clean(raw.github_url, 500);
+  const github_url = normalizeGithubUrl(rawGithubUrl);
+  if (rawGithubUrl && !github_url) return null;
   if (!projectRecordTypes.includes(type) || title.length < 2 || !status || detail.length < 5 ||
       !Number.isFinite(sortOrder) || sortOrder < 0 || sortOrder > 9999 ||
       !['publica', 'privada'].includes(rawVisibility)) return null;
   return {
     type, title, organization: clean(raw.organization, 180),
     chronology_start: clean(raw.chronology_start, 120), chronology_end: clean(raw.chronology_end, 120),
-    status, detail, url, visibility: rawVisibility as RecordVisibility, sort_order: Math.round(sortOrder),
+    status, detail, url, github_url, visibility: rawVisibility as RecordVisibility, sort_order: Math.round(sortOrder),
   };
 }
 

@@ -6,8 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   X,
   type LucideIcon,
@@ -260,11 +258,14 @@ export function DashboardPage() {
               <div className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => setCollapsed((value) => !value)}
-                  aria-expanded={!collapsed}
-                  aria-controls="admin-sidebar-nav"
-                  aria-label={collapsed ? 'Expandir barra lateral del panel' : 'Contraer barra lateral del panel'}
-                  title="Pulsa el avatar para abrir o cerrar la barra lateral"
+                  onClick={() => {
+                    if (isMobile) setMobileOpen(false);
+                    else setCollapsed((value) => !value);
+                  }}
+                  aria-expanded={isMobile ? mobileOpen : !collapsed}
+                  aria-controls="admin-sidebar"
+                  aria-label={isMobile ? 'Cerrar menú lateral' : collapsed ? 'Expandir barra lateral del panel' : 'Contraer barra lateral del panel'}
+                  title={isMobile ? 'Pulsa el avatar para cerrar el menú' : 'Pulsa el avatar para abrir o cerrar la barra lateral'}
                   className="flex size-11 items-center justify-center overflow-hidden rounded-full border border-[var(--accent-gold)] bg-[var(--brand-primary)] font-editorial text-base font-semibold tracking-wider text-[var(--brand-primary-ink)] transition-colors hover:bg-[var(--brand-primary-hover)]"
                 >
                   {adminProfile?.photo ? (
@@ -349,28 +350,6 @@ export function DashboardPage() {
               <LogOut className="size-4 shrink-0" aria-hidden="true" />
               <span className={showLabels ? '' : 'sr-only'}>Cerrar sesión</span>
             </button>
-            <div className="admin-footer-collapse mt-3 flex items-center gap-2">
-              {collapsed && !isMobile ? (
-                <button
-                  type="button"
-                  onClick={() => setCollapsed(false)}
-                  aria-label="Mostrar etiquetas de navegación"
-                  className="btn btn-ghost btn-sm px-2"
-                >
-                  <PanelLeftOpen className="size-4" aria-hidden="true" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setCollapsed(true)}
-                  aria-label="Ocultar etiquetas de navegación"
-                  className="hidden items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-ink)] md:inline-flex"
-                >
-                  <PanelLeftClose className="size-4" aria-hidden="true" />
-                  Contraer menú
-                </button>
-              )}
-            </div>
           </div>
         </aside>
 

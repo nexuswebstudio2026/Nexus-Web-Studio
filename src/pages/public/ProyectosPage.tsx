@@ -1,7 +1,7 @@
-import { ExternalLink, FolderKanban } from 'lucide-react';
+import { ExternalLink, FolderKanban, Github } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ProjectRecord } from '../../../shared/types';
-import { sortProjectRecords } from '../../../shared/projects';
+import { githubRepoLabel, normalizeGithubUrl, normalizeHttpUrl, sortProjectRecords } from '../../../shared/projects';
 import { useBusinessBrand } from '../../context/BusinessBrand';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -15,16 +15,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 function chronology(record: ProjectRecord) {
-  return [record.chronology_start, record.chronology_end].filter(Boolean).join(' – ') || 'Fecha no especificada';
-}
-
-function projectUrl(value: string): string | null {
-  try {
-    const parsed = new URL(value);
-    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
+  return [record.chronology_start, record.chronology_end].filter(Boolean).join(' – ');
 }
 
 export function ProyectosPage() {
@@ -77,7 +68,12 @@ export function ProyectosPage() {
         </div>
       </header>
 
-      <div className="mt-12 space-y-4">
+      <div className="mt-12 space-y-5">
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="stat-label">{records.length} proyectos publicados</p>
+          <div className="h-px flex-1 bg-[var(--border-hairline)]" aria-hidden="true" />
+        </div>
+
         {loading && (
           <p role="status" className="notice">Cargando proyectos desde Google Sheets…</p>
         )}
@@ -85,45 +81,73 @@ export function ProyectosPage() {
           <p role="alert" className="notice notice-error">{error}</p>
         )}
         {!loading && !error && (records.length ? (
-          <ol className="space-y-4">
-            {records.map((record, index) => (
-              <li key={record.id} className="surface-soft card-pad space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
-                    <FolderKanban className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                    <span className="badge">{TYPE_LABELS[record.type] ?? 'Proyecto web'}</span>
-                    <span className="font-mono-tabular" aria-hidden="true">·</span>
-                    <span className="font-mono-tabular">{chronology(record)}</span>
+          <ol className="grid gap-4 md:grid-cols-2">
+            {records.map((record, index) => {
+              const dates = chronology(record);
+              const href = normalizeHttpUrl(record.url);
+              const repo = normalizeGithubUrl(record.github_url);
+              return (
+                <li key={record.id} className="surface-soft card-pad flex flex-col gap-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <span className="font-editorial text-2xl font-semibold text-[var(--accent-gold)]" aria-hidden="true">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="badge inline-flex items-center gap-1.5">
+                        <FolderKanban className="size-3.5" aria-hidden="true" />
+                        {TYPE_LABELS[record.type] ?? 'Proyecto web'}
+                      </span>
+                    </div>
+                    <span className="badge">{record.status || 'Sin estado'}</span>
                   </div>
-                  <span className="badge">{record.status || 'Sin estado'}</span>
-                </div>
-                <div>
-                  <p className="stat-label">{`Proyecto ${String(index + 1).padStart(2, '0')}`}</p>
-                  <h2 className="card-title mt-2">{record.title}</h2>
-                  {record.organization && (
-                    <p className="mt-2 text-sm font-medium text-[var(--accent-gold)]">
-                      {record.organization}
-                    </p>
+
+                  <div className="space-y-2">
+                    <h2 className="card-title">{record.title}</h2>
+                    {record.organization && (
+                      <p className="text-sm font-medium text-[var(--accent-gold)]">{record.organization}</p>
+                    )}
+                    {dates && <p className="font-mono-tabular text-xs text-[var(--text-muted)]">{dates}</p>}
+                  </div>
+
+                  <p className="body-copy flex-1 text-sm">
+                    {record.detail || 'Sin descripción publicada en la hoja de proyectos.'}
+                  </p>
+
+                  {(href || repo) && (
+                    <div className="border-t hairline pt-4">
+                      <div className="flex flex-col gap-2">
+                        {href && (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-link inline-flex max-w-full items-center gap-2 text-sm font-semibold"
+                          >
+                            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                            Visitar proyecto
+                            <span className="truncate text-[var(--text-muted)]">
+                              {record.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                            </span>
+                          </a>
+                        )}
+                        {repo && (
+                          <a
+                            href={repo}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-link inline-flex max-w-full items-center gap-2 text-sm font-semibold"
+                          >
+                            <Github className="size-3.5 shrink-0" aria-hidden="true" />
+                            Repositorio
+                            <span className="truncate text-[var(--text-muted)]">{githubRepoLabel(repo)}</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
                   )}
-                </div>
-                <p className="body-copy max-w-prose text-sm sm:text-base">
-                  {record.detail || 'Sin descripción publicada en la hoja de proyectos.'}
-                </p>
-                {projectUrl(record.url) && (
-                  <div className="border-t hairline pt-4">
-                    <a
-                      href={projectUrl(record.url) ?? undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-link inline-flex max-w-full items-center gap-2 break-all text-sm font-medium"
-                    >
-                      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                      {record.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-                    </a>
-                  </div>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p role="status" className="notice">Aún no hay proyectos web publicados.</p>

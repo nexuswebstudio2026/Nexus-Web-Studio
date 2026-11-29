@@ -5,7 +5,7 @@ import type { AcademicRecord, AcademicRecordType, CommunityManagementRecord, Con
 import type { ServerConfig } from '../config/env';
 import { INITIAL_RECORDS, INITIAL_SETTINGS } from '../data/seed-data.js';
 import { compareRecordsById, inferEmploymentSector, sortRecordsById } from '../../shared/employment.js';
-import { sortProjectRecords } from '../../shared/projects.js';
+import { normalizeGithubUrl, normalizeHttpUrl, sortProjectRecords } from '../../shared/projects.js';
 import {
   filterPublicRecords,
   recordToRowArray,
@@ -26,7 +26,7 @@ const EMPLOYMENT_HEADERS = [
 
 const PROJECT_HEADERS = [
   'id', 'type', 'title', 'organization', 'chronology_start', 'chronology_end',
-  'status', 'detail', 'visibility', 'sort_order', 'url',
+  'status', 'detail', 'visibility', 'sort_order', 'url', 'github_url',
 ] as const;
 
 const CONTACT_HEADERS = [
@@ -1137,7 +1137,8 @@ export class SheetsRepositoryService {
 
   private projectRecordToRow(record: ProjectRecord): string[] {
     return [record.id, record.type, record.title, record.organization, record.chronology_start,
-      record.chronology_end, record.status, record.detail, record.visibility, String(record.sort_order), record.url];
+      record.chronology_end, record.status, record.detail, record.visibility, String(record.sort_order),
+      record.url, record.github_url];
   }
 
   private async readProjectRecords(): Promise<ProjectRecord[]> {
@@ -1170,7 +1171,8 @@ export class SheetsRepositoryService {
       return [{
         id, type: types.includes(rawType) ? rawType : 'Otro', title, organization: read(row, 'organization'),
         chronology_start: read(row, 'chronology_start'), chronology_end: read(row, 'chronology_end'),
-        status: read(row, 'status') || 'En curso', detail: read(row, 'detail'), url: read(row, 'url'),
+        status: read(row, 'status') || 'En curso', detail: read(row, 'detail'),
+        url: normalizeHttpUrl(read(row, 'url')), github_url: normalizeGithubUrl(read(row, 'github_url')),
         visibility: read(row, 'visibility').toLowerCase() === 'privada' ? 'privada' as const : 'publica' as const,
         sort_order: Number.isFinite(sortOrder) ? sortOrder : 100,
       }];

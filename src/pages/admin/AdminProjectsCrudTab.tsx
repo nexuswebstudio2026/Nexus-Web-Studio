@@ -1,7 +1,7 @@
-import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ExternalLink, Github, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import type { ProjectRecord, ProjectRecordType, RecordVisibility } from '../../../shared/types';
-import { sortProjectRecords } from '../../../shared/projects';
+import { githubRepoLabel, sortProjectRecords } from '../../../shared/projects';
 import { useAuth } from '../../context/AuthContext';
 
 const TYPES: ProjectRecordType[] = [
@@ -17,6 +17,13 @@ const TYPE_LABELS: Record<string, string> = {
   Otro: 'Otro',
 };
 const typeLabel = (type: ProjectRecordType) => TYPE_LABELS[type] ?? 'Proyecto web';
+const projectDomain = (value: string) => {
+  try {
+    return new URL(value).hostname.replace(/^www\./, '');
+  } catch {
+    return value;
+  }
+};
 const EMPTY = {
   type: 'Sitio web' as ProjectRecordType,
   title: '',
@@ -26,6 +33,7 @@ const EMPTY = {
   status: 'En curso',
   detail: '',
   url: '',
+  github_url: '',
   visibility: 'publica' as RecordVisibility,
   sort_order: '10',
 };
@@ -93,6 +101,7 @@ export function AdminProjectsCrudTab() {
       status: record.status,
       detail: record.detail,
       url: record.url,
+      github_url: record.github_url,
       visibility: record.visibility,
       sort_order: String(record.sort_order),
     });
@@ -193,6 +202,19 @@ export function AdminProjectsCrudTab() {
             />
             <p className="body-copy text-xs">Enlace público mostrado en la ficha del proyecto. Solo http o https.</p>
           </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <label htmlFor={fieldId('github_url')} className="field-label">Repositorio de GitHub</label>
+            <input
+              id={fieldId('github_url')}
+              type="url"
+              maxLength={500}
+              placeholder="https://github.com/usuario/repositorio"
+              value={form.github_url}
+              onChange={(event) => setForm({ ...form, github_url: event.target.value })}
+              className="input"
+            />
+            <p className="body-copy text-xs">Se guarda en la columna “github_url” y se muestra en la ficha del proyecto. Solo enlaces de github.com.</p>
+          </div>
           <div className="space-y-1.5">
             <label htmlFor={fieldId('chronology_start')} className="field-label">Cronología de inicio</label>
             <input
@@ -281,8 +303,11 @@ export function AdminProjectsCrudTab() {
 
       <section className="space-y-4" aria-labelledby="projects-records-title">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
-          <h2 id="projects-records-title" className="card-title">Proyectos web registrados en Google Sheets</h2>
-          <span className="badge">{records.length}</span>
+          <div className="space-y-1">
+            <h2 id="projects-records-title" className="card-title">Proyectos web registrados en Google Sheets</h2>
+            <p className="body-copy text-xs">Ordenados por el campo “Orden” de visualización.</p>
+          </div>
+          <span className="badge">{records.length} registros</span>
         </div>
 
         {loading ? (
@@ -296,56 +321,93 @@ export function AdminProjectsCrudTab() {
             <p className="body-copy text-sm">Aún no hay proyectos registrados en la hoja.</p>
           </div>
         ) : (
-          <ul className="space-y-3">
-            {records.map((record) => (
-              <li key={record.id} className="surface-soft card-pad flex flex-col gap-4 sm:flex-row sm:justify-between">
-                <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="badge font-mono-tabular">#{record.id}</span>
-                    <span className="badge">{typeLabel(record.type)}</span>
-                    <span className="badge">{record.status}</span>
-                    <span className="badge">{record.visibility === 'publica' ? 'Pública' : 'Privada'}</span>
-                    <span className="badge font-mono-tabular">Orden {record.sort_order}</span>
-                  </div>
-                  <h3 className="font-editorial text-xl font-semibold text-[var(--text-ink)]">{record.title}</h3>
-                  <p className="body-copy text-sm">
-                    {[record.organization, record.chronology_start, record.chronology_end].filter(Boolean).join(' · ')}
-                  </p>
-                  {record.url && (
-                    <a
-                      href={record.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-link inline-flex text-sm font-medium"
-                    >
-                      {record.url}
-                    </a>
-                  )}
-                  <p className="body-copy text-sm">{record.detail}</p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => edit(record)}
-                    aria-label={`Editar proyecto "${record.title}"`}
-                    className="btn btn-secondary btn-sm"
-                  >
-                    <Pencil className="size-3.5 shrink-0" aria-hidden="true" />
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(record)}
-                    aria-label={`Eliminar proyecto "${record.title}"`}
-                    className="btn btn-secondary btn-sm text-[var(--status-error)]"
-                  >
-                    <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
-                    Eliminar
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="table-wrap">
+            <table className="data-table admin-projects-table">
+              <thead>
+                <tr>
+                  <th scope="col">Orden</th>
+                  <th scope="col">Proyecto</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Visibilidad</th>
+                  <th scope="col">Enlace</th>
+                  <th scope="col">Repositorio</th>
+                  <th scope="col" className="project-actions">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record) => (
+                  <tr key={record.id}>
+                    <td className="font-mono-tabular">{record.sort_order}</td>
+                    <td>
+                      <div className="project-summary">
+                        <span className="project-title">{record.title}</span>
+                        {record.organization && <span className="project-org">{record.organization}</span>}
+                        <span className="project-detail">{record.detail}</span>
+                      </div>
+                    </td>
+                    <td><span className="badge">{typeLabel(record.type)}</span></td>
+                    <td><span className="badge">{record.status}</span></td>
+                    <td><span className="badge">{record.visibility === 'publica' ? 'Pública' : 'Privada'}</span></td>
+                    <td>
+                      {record.url ? (
+                        <a
+                          href={record.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-link inline-flex items-center gap-1.5 text-xs"
+                          title={record.url}
+                        >
+                          <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                          {projectDomain(record.url)}
+                        </a>
+                      ) : (
+                        <span className="project-empty">—</span>
+                      )}
+                    </td>
+                    <td>
+                      {record.github_url ? (
+                        <a
+                          href={record.github_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-link inline-flex items-center gap-1.5 text-xs"
+                          title={record.github_url}
+                        >
+                          <Github className="size-3.5 shrink-0" aria-hidden="true" />
+                          {githubRepoLabel(record.github_url)}
+                        </a>
+                      ) : (
+                        <span className="project-empty">—</span>
+                      )}
+                    </td>
+                    <td className="project-actions">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => edit(record)}
+                          aria-label={`Editar proyecto "${record.title}"`}
+                          title="Editar"
+                          className="btn btn-ghost btn-sm px-2"
+                        >
+                          <Pencil className="size-3.5 shrink-0" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void remove(record)}
+                          aria-label={`Eliminar proyecto "${record.title}"`}
+                          title="Eliminar"
+                          className="btn btn-ghost btn-sm px-2 text-[var(--status-error)]"
+                        >
+                          <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

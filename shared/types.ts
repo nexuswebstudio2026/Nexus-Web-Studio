@@ -89,6 +89,7 @@ export interface ProjectRecord {
   status: string;
   detail: string;
   url: string;
+  github_url: string;
   visibility: RecordVisibility;
   sort_order: number;
 }
