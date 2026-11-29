@@ -69,10 +69,15 @@ export type EmploymentRecordType =
 export type EmploymentSector = 'Público' | 'Privado' | 'Comunitario' | 'Sin clasificar';
 
 export type ProjectRecordType =
-  | 'Junta de Acción Comunal'
+  | 'Sitio web'
+  | 'Webapp'
+  | 'Integración'
+  | 'Auditoría'
+  | 'Mantenimiento'
   | 'Nexus Web Studio'
-  | 'Campaña política como edil'
-  | 'Otro';
+  | 'Otro'
+  | 'Junta de Acción Comunal'
+  | 'Campaña política como edil';
 
 export interface ProjectRecord {
   id: string;

@@ -7,7 +7,7 @@ Sitio corporativo y panel administrativo de **Nexus Web Studio**, agencia de des
 - **Frontend (`src/`)**: React + TypeScript + Tailwind CSS v4 (tokens en `src/index.css`) + React Router.
   - Diseño «nocturno eléctrico»: grafito con acento azul/cian en modo noche y superficies claras con el mismo acento en modo día. Tipografías Space Grotesk (display), Plus Jakarta Sans (cuerpo) y JetBrains Mono (datos). Modo día-noche automático por hora local: día `6:00 a. m. – 5:59 p. m.`, noche `6:00 p. m. – 5:59 a. m.`.
   - Navegación pública: `Inicio`, `Proyectos web`, `Servicios`, `Precios`, `Sobre nosotros`, `Contactos` e `Ingresar / Cerrar sesión`. Las rutas heredadas `/vida-personal`, `/vida-academica`, `/vida-laboral`, `/vida-politica` e `/historia` muestran ahora páginas de agencia (Equipo, Proceso, Casos, Trayectoria y Sobre nosotros).
-  - Panel privado: `/dashboard/:modulo` con barra lateral colapsable y nueve módulos conectados (Inicio, Casos, Proyectos, Proceso, Experiencia, Base de datos, Agentes de IA, Sitio público y Configuración).
+  - Panel privado: `/dashboard/:modulo` con barra lateral colapsable y cuatro módulos (Inicio, Proyectos web, Base de datos y Configuración). El resto de la información se consume desde el sitio público.
   - Los nombres internos de campos y pestañas de Google Sheets (`jacSummary`, `edilSummary`, `Vida académica`, etc.) se conservan por compatibilidad con los datos existentes; en la interfaz se presentan con etiquetas de agencia.
 - **Backend (`server.ts` + `server/`)**: Express + TypeScript organizado por servicios (`auth`, `sheets`, `ai`, `validation`, `config`).
   - Autenticación con hash `scrypt` + token HMAC-SHA256 en cookie `HttpOnly`, `SameSite=Lax`, más verificación de origen (`Origin`) contra CSRF.

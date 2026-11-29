@@ -1,12 +1,11 @@
-import { ArrowUpRight, Database, Eye, EyeOff, Clock3 } from 'lucide-react';
+import { ArrowUpRight, Eye, EyeOff, Clock3 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { PoliticalRecord, SheetsStatusInfo, SiteSettings } from '../../../shared/types';
+import type { PoliticalRecord, SiteSettings } from '../../../shared/types';
 import { useAuth } from '../../context/AuthContext';
 
 interface Props {
   records: PoliticalRecord[];
-  sheetsStatus: SheetsStatusInfo | null;
   settings: SiteSettings;
   onSettingsSaved: (next: SiteSettings) => Promise<void>;
 }
@@ -39,7 +38,7 @@ function withDefaultSocialLinks(links: SiteSettings['socialLinks']): SiteSetting
   return [...defaults, ...custom];
 }
 
-export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSaved }: Props) {
+export function AdminOverviewTab({ records, settings, onSettingsSaved }: Props) {
   const { authFetch } = useAuth();
   const [form, setForm] = useState<SiteSettings>(() => ({
     ...settings,
@@ -111,7 +110,7 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
 
       <section aria-labelledby="overview-metrics" className="space-y-4">
         <h2 id="overview-metrics" className="stat-label">Indicadores del archivo</h2>
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {metrics.map(({ label, value, icon: Icon }) => (
             <div key={label} className="surface-soft card-pad space-y-3">
               <div className="flex items-center justify-between gap-3">
@@ -121,29 +120,15 @@ export function AdminOverviewTab({ records, sheetsStatus, settings, onSettingsSa
               <dd className="stat-value font-mono-tabular">{value}</dd>
             </div>
           ))}
-          <div className="surface-soft card-pad space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="stat-label">Origen de datos</p>
-              <Database className="size-4 text-[var(--accent-gold)]" aria-hidden="true" />
-            </div>
-            <p className="text-sm font-semibold text-[var(--text-ink)]">
-              {sheetsStatus?.source === 'google-sheets' ? 'Google Sheets activo' : 'Almacenamiento local'}
-            </p>
-            <p className="body-copy text-xs">
-              {sheetsStatus?.lastSyncAt
-                ? `Última sincronización: ${new Date(sheetsStatus.lastSyncAt).toLocaleString('es-CO')}`
-                : sheetsStatus?.cacheBehavior || 'Sincronización bajo demanda desde el panel.'}
-            </p>
-          </div>
         </dl>
       </section>
 
       <form onSubmit={handleSaveSettings} className="surface card-pad space-y-6">
         <header className="space-y-2 border-b border-[var(--border-hairline)] pb-5">
           <p className="eyebrow">Canales y medios</p>
-          <h2 className="card-title">Configuración de proyectos web, redes e imagen de marca</h2>
+          <h2 className="card-title">Redes e imagen de marca</h2>
           <p className="body-copy text-sm">
-            Los cambios se reflejan en Inicio, Proceso, Proyectos web y el pie de página público.
+            Los cambios se reflejan en el sitio público y en el pie de página.
           </p>
           <div className="rule-gold" aria-hidden="true" />
         </header>

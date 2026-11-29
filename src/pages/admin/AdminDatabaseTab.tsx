@@ -3,6 +3,8 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as 
 
 interface Props {
   authFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  onSync: () => Promise<void>;
+  syncing: boolean;
 }
 
 interface SheetTable {
@@ -20,7 +22,7 @@ async function readApiResponse(response: Response): Promise<Record<string, unkno
   }
 }
 
-export function AdminDatabaseTab({ authFetch }: Props) {
+export function AdminDatabaseTab({ authFetch, onSync, syncing }: Props) {
   const [tabs, setTabs] = useState<string[]>([]);
   const [selectedTab, setSelectedTab] = useState('');
   const [table, setTable] = useState<SheetTable | null>(null);
@@ -89,6 +91,11 @@ export function AdminDatabaseTab({ authFetch }: Props) {
     if (tab) await loadTable(tab);
   };
 
+  const handleSync = async () => {
+    await onSync();
+    await refresh();
+  };
+
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex = index;
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
@@ -115,12 +122,13 @@ export function AdminDatabaseTab({ authFetch }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => void refresh()}
-          disabled={loadingTabs || loadingTable}
+          onClick={() => void handleSync()}
+          disabled={syncing || loadingTabs || loadingTable}
+          aria-label="Sincronizar datos del panel con Google Sheets"
           className="btn btn-secondary btn-sm shrink-0"
         >
-          <RefreshCw className={`size-3.5 ${loadingTabs || loadingTable ? 'animate-spin' : ''}`} aria-hidden="true" />
-          Actualizar lectura
+          <RefreshCw className={`size-3.5 ${syncing || loadingTabs || loadingTable ? 'animate-spin' : ''}`} aria-hidden="true" />
+          Sincronizar
         </button>
       </header>
 

@@ -130,7 +130,7 @@ export function AdminSettingsTab({ section, onSectionChange, onProfileSaved }: A
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <p className="eyebrow">Panel de agencia · Sistema</p>
+        <p className="eyebrow">Panel privado · Configuración</p>
         <p className="body-copy text-sm">
           La identidad de la agencia y el perfil de acceso se guardan de forma independiente en el servidor.
         </p>

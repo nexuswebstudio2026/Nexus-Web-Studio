@@ -1,13 +1,16 @@
 import { ExternalLink, FolderKanban } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ProjectRecord, ProjectRecordType } from '../../../shared/types';
+import type { ProjectRecord } from '../../../shared/types';
 import { sortProjectRecords } from '../../../shared/projects';
 import { useBusinessBrand } from '../../context/BusinessBrand';
 
-const TYPE_LABELS: Record<ProjectRecordType, string> = {
-  'Junta de Acción Comunal': 'Proyecto institucional',
+const TYPE_LABELS: Record<string, string> = {
+  'Sitio web': 'Sitio web',
+  Webapp: 'Webapp a medida',
+  Integración: 'Integración',
+  Auditoría: 'Auditoría',
+  Mantenimiento: 'Mantenimiento',
   'Nexus Web Studio': 'Nexus Web Studio',
-  'Campaña política como edil': 'Webapp a medida',
   Otro: 'Proyecto web',
 };
 

@@ -80,7 +80,9 @@ function validateEmploymentInput(raw: Record<string, unknown>): Omit<EmploymentR
 }
 
 const projectRecordTypes: ProjectRecordType[] = [
-  'Junta de Acción Comunal', 'Nexus Web Studio', 'Campaña política como edil', 'Otro',
+  'Sitio web', 'Webapp', 'Integración', 'Auditoría', 'Mantenimiento',
+  'Nexus Web Studio', 'Otro',
+  'Junta de Acción Comunal', 'Campaña política como edil',
 ];
 
 function validateProjectInput(raw: Record<string, unknown>): Omit<ProjectRecord, 'id'> | null {

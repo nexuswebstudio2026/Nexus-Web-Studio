@@ -1,51 +1,29 @@
 import {
-  Bot,
-  BriefcaseBusiness,
   Camera,
   ChevronRight,
   Database,
   FolderKanban,
-  Globe,
-  GraduationCap,
-  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   Settings,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { PoliticalRecord, ProfileSettings, SheetsStatusInfo, SiteSettings } from '../../../shared/types';
+import type { PoliticalRecord, ProfileSettings, SiteSettings } from '../../../shared/types';
 import { SiteFooter } from '../../components/SiteFooter';
 import { useAuth } from '../../context/AuthContext';
 import { usePublicData } from '../../context/PublicDataContext';
-import { AdminAcademicCrudTab } from './AdminAcademicCrudTab';
-import { AdminAiAgentsTab } from './AdminAiAgentsTab';
 import { AdminDatabaseTab } from './AdminDatabaseTab';
-import { AdminEmploymentCrudTab } from './AdminEmploymentCrudTab';
 import { AdminOverviewTab } from './AdminOverviewTab';
-import { AdminPoliticalCrudTab } from './AdminPoliticalCrudTab';
 import { AdminProjectsCrudTab } from './AdminProjectsCrudTab';
-import { AdminPublicSiteTab } from './AdminPublicSiteTab';
 import { AdminSettingsTab, type SettingsSection } from './AdminSettingsTab';
 
-type AdminModule =
-  | 'inicio'
-  | 'vida_politica'
-  | 'proyectos'
-  | 'vida_academica'
-  | 'vida_laboral'
-  | 'base_datos'
-  | 'agentes_ia'
-  | 'sitio_publico'
-  | 'configuracion';
-
-type ModuleGroup = 'workspace' | 'contenido' | 'inteligencia' | 'sistema';
+type AdminModule = 'inicio' | 'proyectos_web' | 'base_datos' | 'configuracion';
 
 interface ModuleDefinition {
   id: AdminModule;
@@ -53,7 +31,6 @@ interface ModuleDefinition {
   label: string;
   description: string;
   icon: LucideIcon;
-  group: ModuleGroup;
 }
 
 const MODULES: ModuleDefinition[] = [
@@ -63,39 +40,13 @@ const MODULES: ModuleDefinition[] = [
     label: 'Inicio',
     description: 'Resumen de casos, proyectos web y procesos, con el origen de datos y la configuración editable del sitio público.',
     icon: LayoutDashboard,
-    group: 'workspace',
   },
   {
-    id: 'vida_politica',
-    slug: 'vida-politica',
-    label: 'Casos',
-    description: 'Gestiona casos de clientes y webapps a medida con control de visibilidad.',
-    icon: Landmark,
-    group: 'contenido',
-  },
-  {
-    id: 'proyectos',
-    slug: 'proyectos',
-    label: 'Proyectos',
+    id: 'proyectos_web',
+    slug: 'proyectos-web',
+    label: 'Proyectos web',
     description: 'Administra proyectos web, integraciones y casos de Nexus Web Studio en Google Sheets.',
     icon: FolderKanban,
-    group: 'contenido',
-  },
-  {
-    id: 'vida_academica',
-    slug: 'vida-academica',
-    label: 'Proceso',
-    description: 'Registra la formación, las áreas técnicas y los hitos del proceso de entrega.',
-    icon: GraduationCap,
-    group: 'contenido',
-  },
-  {
-    id: 'vida_laboral',
-    slug: 'vida-laboral',
-    label: 'Experiencia',
-    description: 'Consolida experiencia técnica, servicios y casos realizados para clientes.',
-    icon: BriefcaseBusiness,
-    group: 'contenido',
   },
   {
     id: 'base_datos',
@@ -103,23 +54,6 @@ const MODULES: ModuleDefinition[] = [
     label: 'Base de datos',
     description: 'Consulta en solo lectura las pestañas del archivo de Google Sheets y su contenido.',
     icon: Database,
-    group: 'contenido',
-  },
-  {
-    id: 'agentes_ia',
-    slug: 'agentes-ia',
-    label: 'Agentes de IA',
-    description: 'Perfiles personalizados, auditoría puntual y automatizaciones recurrentes bajo consentimiento explícito.',
-    icon: Bot,
-    group: 'inteligencia',
-  },
-  {
-    id: 'sitio_publico',
-    slug: 'sitio-publico',
-    label: 'Sitio público',
-    description: 'Accesos directos a las rutas públicas alimentadas por la información aprobada en el panel.',
-    icon: Globe,
-    group: 'inteligencia',
   },
   {
     id: 'configuracion',
@@ -127,21 +61,14 @@ const MODULES: ModuleDefinition[] = [
     label: 'Configuración',
     description: 'Datos de la agencia, identidad visual y perfil del administrador.',
     icon: Settings,
-    group: 'sistema',
   },
-];
-
-const GROUPS: { id: ModuleGroup; label: string }[] = [
-  { id: 'workspace', label: 'Panel de agencia' },
-  { id: 'contenido', label: 'Contenido y datos' },
-  { id: 'inteligencia', label: 'Inteligencia y publicación' },
-  { id: 'sistema', label: 'Sistema' },
 ];
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
 function resolveModule(slug: string | undefined): AdminModule {
-  return MODULES.find((module) => module.slug === slug)?.id ?? 'inicio';
+  const aliases: Record<string, AdminModule> = { proyectos: 'proyectos_web' };
+  return MODULES.find((module) => module.slug === slug || aliases[slug ?? ''] === module.id)?.id ?? 'inicio';
 }
 
 function moduleSlug(id: AdminModule): string {
@@ -179,7 +106,6 @@ export function DashboardPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [records, setRecords] = useState<PoliticalRecord[]>([]);
-  const [sheetsStatus, setSheetsStatus] = useState<SheetsStatusInfo | null>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loadingData, setLoadingData] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -205,7 +131,6 @@ export function DashboardPage() {
       }
       const data = await res.json();
       setRecords(data.records || []);
-      setSheetsStatus(data.sheetsStatus || null);
       setSettings(data.settings || null);
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Error cargando el panel.');
@@ -301,7 +226,6 @@ export function DashboardPage() {
   const displayName = fullName || session.username || 'Administrador';
   const initials = displayName.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
   const photoActionLabel = adminProfile?.photo ? 'Cambiar foto' : 'Cargar foto';
-  const activeGroup = GROUPS.find((group) => group.id === activeDefinition.group);
 
   return (
     <div className="admin-shell">
@@ -388,38 +312,29 @@ export function DashboardPage() {
           </div>
 
           <div className={`flex-1 overflow-y-auto p-4 ${collapsed && !isMobile ? 'px-2' : ''}`}>
-            <nav id="admin-sidebar-nav" aria-label="Módulos del panel" className="space-y-6">
-              {GROUPS.map((group) => {
-                const items = MODULES.filter((module) => module.group === group.id);
-                if (items.length === 0) return null;
-                return (
-                  <div key={group.id} className="space-y-2">
-                    <p className={`stat-label px-3 ${showLabels ? '' : 'sr-only'}`}>{group.label}</p>
-                    <ul className="space-y-1.5">
-                      {items.map((item) => {
-                        const Icon = item.icon;
-                        const isActive = activeModule === item.id;
-                        return (
-                          <li key={item.id}>
-                            <button
-                              type="button"
-                              onClick={() => goToModule(item.id)}
-                              data-active={isActive ? 'true' : 'false'}
-                              aria-current={isActive ? 'page' : undefined}
-                              aria-label={item.label}
-                              title={showLabels ? undefined : item.label}
-                              className={`admin-nav-item ${showLabels ? '' : 'justify-center'}`}
-                            >
-                              <Icon className="size-4 shrink-0" aria-hidden="true" />
-                              <span className={showLabels ? 'truncate' : 'sr-only'}>{item.label}</span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
+            <nav id="admin-sidebar-nav" aria-label="Módulos del panel">
+              <ul className="space-y-1.5">
+                {MODULES.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeModule === item.id;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => goToModule(item.id)}
+                        data-active={isActive ? 'true' : 'false'}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={item.label}
+                        title={showLabels ? undefined : item.label}
+                        className={`admin-nav-item ${showLabels ? '' : 'justify-center'}`}
+                      >
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span className={showLabels ? 'truncate' : 'sr-only'}>{item.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </nav>
           </div>
 
@@ -485,16 +400,6 @@ export function DashboardPage() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void loadAdminData(true)}
-                disabled={loadingData}
-                aria-label="Sincronizar datos del panel con Google Sheets"
-                className="btn btn-secondary btn-sm"
-              >
-                <RefreshCw className={`size-3.5 ${loadingData ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span className="hidden sm:inline">Sincronizar</span>
-              </button>
               <span className="badge hidden max-w-[10rem] truncate lg:inline-flex">{displayName}</span>
               <button
                 type="button"
@@ -511,17 +416,12 @@ export function DashboardPage() {
           <main id="admin-content" tabIndex={-1} className="page-container section-pad flex-1 focus:outline-none">
             <header className="mb-8 flex flex-col gap-5 border-b border-[var(--border-hairline)] pb-7 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-3">
-                <p className="eyebrow">Panel de agencia · {activeGroup?.label ?? 'Panel'}</p>
+                <p className="eyebrow">Panel privado</p>
                 <h1 className="section-title">{activeDefinition.label}</h1>
                 <p className="lead">{activeDefinition.description}</p>
                 <div className="rule-gold" aria-hidden="true" />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="badge">Módulo {MODULES.findIndex((module) => module.id === activeModule) + 1} de {MODULES.length}</span>
-                <span className="badge">
-                  {sheetsStatus?.source === 'google-sheets' ? 'Google Sheets activo' : 'Almacenamiento local'}
-                </span>
-              </div>
+
             </header>
 
             {activeModule === 'configuracion' ? (
@@ -556,7 +456,6 @@ export function DashboardPage() {
                 {activeModule === 'inicio' && (settings ? (
                   <AdminOverviewTab
                     records={records}
-                    sheetsStatus={sheetsStatus}
                     settings={settings}
                     onSettingsSaved={handleSettingsSaved}
                   />
@@ -572,15 +471,15 @@ export function DashboardPage() {
                   </div>
                 ))}
 
-                {activeModule === 'vida_politica' && (
-                  <AdminPoliticalCrudTab records={records} onRefreshAll={() => loadAdminData(false)} />
+                {activeModule === 'proyectos_web' && <AdminProjectsCrudTab />}
+
+                {activeModule === 'base_datos' && (
+                  <AdminDatabaseTab
+                    authFetch={authFetch}
+                    onSync={() => loadAdminData(true)}
+                    syncing={loadingData}
+                  />
                 )}
-                {activeModule === 'proyectos' && <AdminProjectsCrudTab />}
-                {activeModule === 'vida_academica' && <AdminAcademicCrudTab />}
-                {activeModule === 'vida_laboral' && <AdminEmploymentCrudTab />}
-                {activeModule === 'base_datos' && <AdminDatabaseTab authFetch={authFetch} />}
-                {activeModule === 'agentes_ia' && <AdminAiAgentsTab />}
-                {activeModule === 'sitio_publico' && <AdminPublicSiteTab />}
               </>
             )}
           </main>

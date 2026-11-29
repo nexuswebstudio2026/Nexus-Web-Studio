@@ -4,15 +4,21 @@ import type { ProjectRecord, ProjectRecordType, RecordVisibility } from '../../.
 import { sortProjectRecords } from '../../../shared/projects';
 import { useAuth } from '../../context/AuthContext';
 
-const TYPES: ProjectRecordType[] = ['Junta de Acción Comunal', 'Nexus Web Studio', 'Campaña política como edil', 'Otro'];
-const TYPE_LABELS: Record<ProjectRecordType, string> = {
-  'Junta de Acción Comunal': 'Proyecto institucional',
+const TYPES: ProjectRecordType[] = [
+  'Sitio web', 'Webapp', 'Integración', 'Auditoría', 'Mantenimiento', 'Otro',
+];
+const TYPE_LABELS: Record<string, string> = {
+  'Sitio web': 'Sitio web',
+  Webapp: 'Webapp a medida',
+  Integración: 'Integración',
+  Auditoría: 'Auditoría',
+  Mantenimiento: 'Mantenimiento',
   'Nexus Web Studio': 'Nexus Web Studio',
-  'Campaña política como edil': 'Webapp a medida',
   Otro: 'Otro',
 };
+const typeLabel = (type: ProjectRecordType) => TYPE_LABELS[type] ?? 'Proyecto web';
 const EMPTY = {
-  type: 'Junta de Acción Comunal' as ProjectRecordType,
+  type: 'Sitio web' as ProjectRecordType,
   title: '',
   organization: '',
   chronology_start: '',
@@ -120,9 +126,9 @@ export function AdminProjectsCrudTab() {
     <div className="space-y-8">
       <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="eyebrow">Google Sheets · Proyectos</p>
+          <p className="eyebrow">Google Sheets · Proyectos web</p>
           <p className="body-copy text-sm">
-          Administra proyectos web, integraciones, auditorías y mantenimiento de Nexus Web Studio. Los cambios se guardan en la hoja “Proyectos”.
+            Crea proyectos web y consulta los ya registrados. Los cambios se guardan directamente en la hoja “Proyectos” de Google Sheets.
           </p>
         </div>
         <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm shrink-0">
@@ -136,8 +142,8 @@ export function AdminProjectsCrudTab() {
 
       <form onSubmit={submit} className="surface card-pad space-y-6">
         <div className="space-y-2 border-b border-[var(--border-hairline)] pb-5">
-          <p className="eyebrow">{editingId ? 'Editando proyecto' : 'Nuevo proyecto'}</p>
-          <h2 className="card-title">{editingId ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>
+          <p className="eyebrow">{editingId ? 'Editando proyecto web' : 'Nuevo proyecto web'}</p>
+          <h2 className="card-title">{editingId ? 'Editar proyecto web' : 'Crear proyecto web'}</h2>
           <div className="rule-gold" aria-hidden="true" />
         </div>
 
@@ -268,14 +274,14 @@ export function AdminProjectsCrudTab() {
           )}
           <button disabled={saving} className="btn btn-primary btn-sm">
             <Plus className="size-4 shrink-0" aria-hidden="true" />
-            {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear proyecto'}
+            {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear proyecto web'}
           </button>
         </div>
       </form>
 
       <section className="space-y-4" aria-labelledby="projects-records-title">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
-          <h2 id="projects-records-title" className="card-title">Proyectos almacenados</h2>
+          <h2 id="projects-records-title" className="card-title">Proyectos web registrados en Google Sheets</h2>
           <span className="badge">{records.length}</span>
         </div>
 
@@ -296,7 +302,7 @@ export function AdminProjectsCrudTab() {
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="badge font-mono-tabular">#{record.id}</span>
-                    <span className="badge">{TYPE_LABELS[record.type]}</span>
+                    <span className="badge">{typeLabel(record.type)}</span>
                     <span className="badge">{record.status}</span>
                     <span className="badge">{record.visibility === 'publica' ? 'Pública' : 'Privada'}</span>
                     <span className="badge font-mono-tabular">Orden {record.sort_order}</span>
