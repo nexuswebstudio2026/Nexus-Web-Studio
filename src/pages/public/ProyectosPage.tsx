@@ -1,7 +1,7 @@
-import { ExternalLink, FolderKanban, Github } from 'lucide-react';
+import { ExternalLink, FolderKanban } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ProjectRecord } from '../../../shared/types';
-import { githubRepoLabel, normalizeGithubUrl, normalizeHttpUrl, sortProjectRecords } from '../../../shared/projects';
+import { normalizeHttpUrl, sortProjectRecords } from '../../../shared/projects';
 import { useBusinessBrand } from '../../context/BusinessBrand';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -85,7 +85,6 @@ export function ProyectosPage() {
             {records.map((record, index) => {
               const dates = chronology(record);
               const href = normalizeHttpUrl(record.url);
-              const repo = normalizeGithubUrl(record.github_url);
               return (
                 <li key={record.id} className="surface-soft card-pad flex flex-col gap-5">
                   <div className="flex items-start justify-between gap-4">
@@ -113,36 +112,20 @@ export function ProyectosPage() {
                     {record.detail || 'Sin descripción publicada en la hoja de proyectos.'}
                   </p>
 
-                  {(href || repo) && (
+                  {href && (
                     <div className="border-t hairline pt-4">
-                      <div className="flex flex-col gap-2">
-                        {href && (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-link inline-flex max-w-full items-center gap-2 text-sm font-semibold"
-                          >
-                            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                            Visitar proyecto
-                            <span className="truncate text-[var(--text-muted)]">
-                              {record.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-                            </span>
-                          </a>
-                        )}
-                        {repo && (
-                          <a
-                            href={repo}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-link inline-flex max-w-full items-center gap-2 text-sm font-semibold"
-                          >
-                            <Github className="size-3.5 shrink-0" aria-hidden="true" />
-                            Repositorio
-                            <span className="truncate text-[var(--text-muted)]">{githubRepoLabel(repo)}</span>
-                          </a>
-                        )}
-                      </div>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-link inline-flex max-w-full items-center gap-2 text-sm font-semibold"
+                      >
+                        <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                        Visitar proyecto
+                        <span className="truncate text-[var(--text-muted)]">
+                          {record.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                        </span>
+                      </a>
                     </div>
                   )}
                 </li>

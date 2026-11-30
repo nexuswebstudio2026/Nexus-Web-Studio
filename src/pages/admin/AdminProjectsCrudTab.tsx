@@ -213,7 +213,7 @@ export function AdminProjectsCrudTab() {
               onChange={(event) => setForm({ ...form, github_url: event.target.value })}
               className="input"
             />
-            <p className="body-copy text-xs">Se guarda en la columna “github_url” y se muestra en la ficha del proyecto. Solo enlaces de github.com.</p>
+            <p className="body-copy text-xs">Se guarda en la columna “github_url” y solo se muestra en este panel de administración, nunca en la web pública. Solo enlaces de github.com.</p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor={fieldId('chronology_start')} className="field-label">Cronología de inicio</label>

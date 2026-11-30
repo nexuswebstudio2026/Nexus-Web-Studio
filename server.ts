@@ -199,7 +199,11 @@ export async function createApp(options: { includeFrontend?: boolean } = {}) {
 
   app.get('/api/public/project-records', async (_req, res) => {
     try {
-      res.json({ records: await sheetsService.getProjectRecords(true) });
+      const records = await sheetsService.getProjectRecords(true);
+      // El repositorio es información interna: solo se expone en el panel de administración.
+      res.json({
+        records: records.map(({ github_url: _githubUrl, ...publicRecord }) => publicRecord),
+      });
     } catch {
       res.status(503).json({ error: 'No fue posible cargar los proyectos desde Google Sheets.' });
     }
